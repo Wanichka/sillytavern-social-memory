@@ -185,11 +185,14 @@ test('disk storage via Tavern, unicode, backup and conflicting writer',async()=>
     const d=await read(key);
     d.settings.language='ru';
     d.records.push(makeRow(addition,'id',''));
+    d.settings.output=10000;
     await persist(key,d);
     const stale=await read(key);
     await persist(key,d);
     assert.equal((await read(key,true)).rev,1);
     assert.equal((await read(key)).settings.language,'ru');
+    assert.equal((await read(key)).settings.output,10000);
+    assert.equal((await read(key)).settings.injection,450);
     assert.equal((await read(fileKey({...c,chatId:'other'}))).settings.language,'en');
     assert.equal((await read(key)).records[0].text,addition.text);
     await assert.rejects(persist(key,stale));
@@ -197,11 +200,11 @@ test('disk storage via Tavern, unicode, backup and conflicting writer',async()=>
 test('side request uses override without changing main model or supplying full preset',async()=>{
     const c={mainApi:'openai',chatCompletionSettings:{chat_completion_source:'makersuite',reverse_proxy:'https://example.invalid',google_model:'main'},
         ChatCompletionService:{sendRequest:async p=>{
-            assert.equal(p.model,'test');assert.equal(p.messages.length,2);
+            assert.equal(p.max_tokens,10000);assert.equal(p.model,'test');assert.equal(p.messages.length,2);
             return {choices:[{message:{content:'{"changes":[]}'}}],usage:{prompt_tokens:123,completion_tokens:10}};
         }}};
     const db=setup();
-    const cfg={...db.settings,connection:identify(c,''),model:'test'};
+    const cfg={...db.settings,output:10000,connection:identify(c,''),model:'test'};
     const r=await request(c,cfg,prepare(chat,db,'Player'),new AbortController().signal);
     assert.equal(r.input,123);assert.equal(c.chatCompletionSettings.google_model,'main');
     c.chatCompletionSettings.reverse_proxy='changed';

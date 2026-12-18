@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.4** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.5** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -61,7 +61,7 @@ Automatic requests and main prompt injection start disabled. Once enabled, the d
 | Default budget | Purpose |
 | --- | --- |
 | ~4,000 input tokens | Selected chat excerpts, character thoughts, time, location, recap entries and memories. Long turns may be shortened. |
-| 500 output tokens | Maximum requested length for the separate model response. |
+| 500 output tokens | Set **Max output (tokens)** from 150 to 10,000. Some models count reasoning toward this limit. This setting does not affect the main prompt budget. |
 | ~450 main prompt tokens | Selected memories in a private `<npc_memory>` block. Set to 0 to disable this block. |
 
 Token estimates depend on the tokenizer. The counter covers successful updates only. A provider may also charge for failed requests. The main model can read facts included in its prompt, even if a character should not know them. Review sensitive entries and use the archive when needed.
