@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.3** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.4** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -18,7 +18,7 @@ Alternatively, extract the extension folder into `data/<user>/extensions/`. Make
 
 1. Open a chat. Select **Social** in Roleplay Tools or click **◈ Social** if you use the standalone panel.
 2. Open **Recap** to check which message was recognized. Local parsing runs without a model request.
-3. In **Settings**, choose the current Chat Completion proxy or a saved Chat Completion profile. Enter the exact **Model ID** from your provider. Use a model that can return JSON. Keep API keys and proxy credentials in SillyTavern.
+3. Open **⚙ Settings** in the Social Memory header. Then choose the current Chat Completion proxy or a saved Chat Completion profile. Enter the exact **Model ID** from your provider. Use a model that can return JSON. Keep API keys and proxy credentials in SillyTavern.
 4. Choose **Manual only**, check **Enable memory for this chat**, and click **Save settings**. To test analysis without sending any memories to the main model, set **Main prompt budget** to 0.
 5. After a character replies, click **Memory → Update** and inspect the results. Adjust the frequency when you are ready for automatic updates.
 

@@ -29,15 +29,26 @@ export function panel(handlers) {
         .map(([v,title])=>new Option(localize?t(title):title,v,false,v===String(value))));
     const launch=button('◈ Social',()=>{root.hidden=false;launch.hidden=true;},'wsm-launch');
     const close=button('×',()=>{root.hidden=true;launch.hidden=false;},'wsm-close');
-    const controls=el('div',{className:'wsm-row'},close);
-    const head=el('header',{},el('strong',{},'Social Memory'),controls);
+    const gear=button('⚙',()=>openTab(tab==='Settings'?returnTab:'Settings'),'wsm-gear');
+    const title=el('strong',{},'Social Memory');
+    const head=el('header',{},title,gear,close);
     const status=el('div',{className:'wsm-status',role:'status'});
-    const nav=el('div',{className:'wsm-row'});
+    const meter=el('div',{className:'wsm-meter'});
+    const summary=el('div',{className:'wsm-summary'},meter,status);
+    const nav=el('div',{className:'wsm-nav'});
+    const actions=el('div',{className:'wsm-actions'});
     const body=el('div',{className:'wsm-body'});
-    const root=el('section',{id:'wani-sm',hidden:true},head,status,nav,body);
+    const root=el('section',{id:'wani-sm',hidden:true},head,nav,summary,body,actions);
     document.body.append(launch,root);
-    let s,c,busy,tab='Memory',filter='',which='',reveal=false,editor=false,page=0;
+    let s,c,busy,tab='Memory',returnTab='Memory',filter='',which='',reveal=false,editor=false,page=0;
     const act=(k,v)=>handlers.action(k,v);
+    function openTab(name) {
+        if(name==='Settings') returnTab=tab;
+        tab=name;
+        filter=''; which=''; page=0; editor=false;
+        draw();
+        body.scrollTop=0;
+    }
     function languagePicker(fields) {
         const input=select(languageNames,lang,false);
         input.onchange=()=>{
@@ -56,60 +67,80 @@ export function panel(handlers) {
         lang=interfaceLanguage(c);
         root.lang=lang;
         close.title=t('Close');
-        status.textContent=statusText(lang,s?.msg??'');
+        gear.title=t('Settings');
+        gear.setAttribute('aria-label',gear.title);
+        gear.setAttribute('aria-pressed',String(tab==='Settings'));
+        gear.hidden=!db||s.error;
+        const count=db?.records.filter(r=>!r.archived).length;
+        title.textContent='Social Memory'+(count!==undefined && !db.settings.spoilers?' ('+count+')':'');
+        status.textContent=s?.msg==='Ready'?'':statusText(lang,s?.msg??'');
+        if(editor && db && !s.error) return;
         nav.replaceChildren();
+        actions.replaceChildren();
+        meter.textContent='';
         if(!db||s.error) {
             body.replaceChildren(languagePicker(),button('Reload file',handlers.reset));
             return;
         }
-        for(const name of ['Memory','Recap','Archive','Settings']) nav.append(button(name,()=>{
-            tab=name;filter='';which='';page=0;editor=false;draw();
-        },name===tab?'chosen':''));
-        if(editor) return;
+        for(const name of ['Memory','Recap','Archive']) {
+            const item=button(name,()=>openTab(name));
+            item.setAttribute('aria-pressed',String(name===tab));
+            nav.append(item);
+        }
         const cfg=db.settings;
         const badge=(cfg.enabled?'● ':'○ ')+t(cfg.enabled?labels[cfg.mode]:'Off');
-        const meter=el('div',{className:'wsm-meter'},badge+' · '+t('New replies')+': '+(s.count??0)+' · '+t('Prompt')+' ≈ '+estimate(s.prompt||'')+' '+t('tokens'));
+        if(tab==='Memory') meter.textContent=badge+' · '+t('New replies')+': '+(s.count??0)+' · '+t('Prompt')+' ≈ '+estimate(s.prompt||'')+' '+t('tokens');
         const run=button(busy?'Stop':'Update',()=>busy?handlers.stop():handlers.run(false),'primary');
         const add=button('+ Add entry',()=>edit());
         const hint=el('small',{},t(!cfg.model?'Set a model ID in Settings to analyze replies. You can already browse the recap.':'Update sends one request using the selected connection.'));
-        body.replaceChildren(meter);
+        body.replaceChildren();
         if(tab==='Settings') return settings(db,draft);
         if(tab==='Recap') {
-            body.append(el('div',{className:'wsm-row'},
-                button('Review batch',()=>handlers.run(true),'primary'),
+            actions.append(busy?run:button('Review batch',()=>handlers.run(true),'primary'),
                 button('Load file',()=>pick(data=>act('recap',data))),
-                button('Use chat',()=>act('auto'))));
+                button('Use chat',()=>act('auto')));
             const source=db.manualRecap?t('Imported file'):db.recap?t('Chat message #')+db.recap.at:t('No recap found');
             body.append(el('small',{},source+' · '+t('Entries')+': '+(db.recap?.entries.length??0)+
                 ' · '+t('Pending review')+': '+db.pending.length+'. '+
                 t('Review batch sends one batch to the model. Local parsing is free.')));
-        } else if(tab==='Memory') body.append(el('div',{className:'wsm-row'},run,add),hint);
+        } else if(tab==='Memory') {
+            actions.append(run,add);
+            if(!cfg.model) body.append(hint);
+            else run.title=hint.textContent;
+        }
         if(cfg.spoilers || reveal) body.append(button(reveal?'Hide spoilers':'Show entries',()=>{reveal=!reveal;draw();}));
         if(cfg.spoilers && !reveal) return;
         const search=el('input',{placeholder:t('Search'),type:'search',value:filter});
         const isSource=tab==='Recap';
         const options=select({'':'All',...(isSource?sections:types)},which);
         const list=el('div',{className:'wsm-list'});
-        body.append(el('div',{className:'wsm-row'},search,options),list);
+        search.setAttribute('aria-label',t('Search'));
+        options.setAttribute('aria-label',t('Type'));
+        const hasEntries=isSource?db.recap?.entries.length:db.records.some(r=>r.archived===(tab==='Archive'));
+        if(hasEntries || filter || which) nav.append(el('div',{className:'wsm-filters'},search,options));
+        body.append(list);
         function rows() {
             const items=(isSource?db.recap?.entries??[]:db.records.filter(r=>r.archived===(tab==='Archive')).reverse()
                 .sort((a,b)=>Number(b.pinned)-Number(a.pinned)))
                 .filter(r=>(!which||(r.kind??r.section)===which)&&
                     [r.people,r.text,r.known,r.value].join(' ').toLowerCase().includes(filter.toLowerCase()));
             list.replaceChildren();
-            if(!items.length) list.append(el('p',{},t('No entries yet.')));
+            if(!items.length && (tab!=='Memory'||cfg.model||hasEntries)) list.append(el('p',{},t('No entries yet.')));
             page=Math.min(page,Math.max(0,Math.ceil(items.length/15)-1));
             for(const r of items.slice(page*15,page*15+15)){
                 const box=el('article');
                 if(isSource) box.append(el('small',{},t(sections[r.section])),el('div',{},r.value));
                 else {
-                    box.append(el('small',{},[t(types[r.kind]),r.date,t(labels[r.origin]||({manual:'Manual',recap:'Recap'})[r.origin])].filter(Boolean).join(' · ')),
-                        el('strong',{},r.people),el('div',{},r.text),el('small',{},t('Known by')+': '+(r.known||t('unknown'))));
+                    const remove=button('×',()=>{if(confirm(t('Delete this entry?'))) act('remove',r);},'wsm-delete');
+                    remove.title=t('Delete');
+                    remove.setAttribute('aria-label',remove.title);
+                    box.append(el('div',{className:'wsm-card-head'},el('strong',{},r.people),remove),
+                        el('div',{},r.text),el('div',{},t('Known by')+': '+(r.known||t('unknown'))),
+                        el('small',{},[t(types[r.kind]),r.date,t(labels[r.origin]||({manual:'Manual',recap:'Recap'})[r.origin])].filter(Boolean).join(' · ')));
                     box.append(el('div',{className:'wsm-row'},
                         button('Edit',()=>edit(r)),
                         button(r.pinned?'Unpin':'Pin',()=>act('row',{...r,pinned:!r.pinned})),
-                        button(r.archived?'Restore':'Archive entry',()=>act('row',{...r,archived:!r.archived})),
-                        button('Delete',()=>{if(confirm(t('Delete this entry?'))) act('remove',r);})));
+                        button(r.archived?'Restore':'Archive entry',()=>act('row',{...r,archived:!r.archived}))));
                 }
                 list.append(box);
             }
@@ -125,21 +156,27 @@ export function panel(handlers) {
     }
     function edit(r={}) {
         editor=true;
+        meter.textContent='';
+        status.textContent='';
+        actions.replaceChildren();
+        nav.querySelector('.wsm-filters')?.remove();
+        nav.querySelectorAll('button').forEach(item=>item.setAttribute('aria-pressed','false'));
+        body.scrollTop=0;
         const kind=select(types,r.kind||'relationship');
         const people=el('input',{value:r.people||'',placeholder:t('From → To'),maxLength:180});
         const text=el('textarea',{value:r.text||'',rows:4,maxLength:520});
         const known=el('input',{value:r.known||'',maxLength:180});
         const date=el('input',{value:r.date||'',maxLength:42});
         body.replaceChildren(label('Type',kind),label('Participants',people),label('Description',text),
-            label('Known by',known),label('Story date',date),el('div',{className:'wsm-row'},
-                button('Save',()=>{
+            label('Known by',known),label('Story date',date));
+        actions.append(button('Save',()=>{
                     try{
                         const row=makeRow({kind:kind.value,people:people.value,text:text.value,known:known.value},
                             r.id||'m'+Date.now(),date.value);
                         editor=false;
                         act('row',{...r,...row,archived:!!r.archived,pinned:!!r.pinned});
                     }catch(e){status.textContent=statusText(lang,e.message);}
-                },'primary'),button('Cancel',()=>{editor=false;draw();})));
+                },'primary'),button('Cancel',()=>{editor=false;draw();}));
     }
     function settings(db,draft) {
         const cfg=db.settings;
@@ -170,7 +207,7 @@ export function panel(handlers) {
         field('injection','Main prompt budget (tokens)',num('injection',0,3000));
         field('spoilers','Hide spoilers by default',el('input',{type:'checkbox',checked:cfg.spoilers}));
         body.append(el('small',{},t('Analysis sends selected chat excerpts, thoughts and facts to the chosen model. Charges may apply. SillyTavern saves this chat’s memory on its server.')));
-        body.append(button('Save settings',()=>{
+        actions.append(button('Save settings',()=>{
             const data={};
             for(const [k,v] of Object.entries(fields)){
                 if(!v.reportValidity()) return;
@@ -187,14 +224,14 @@ export function panel(handlers) {
     const connect=()=>{
         if(window.WaniRoleplayTools?.version===1) window.WaniRoleplayTools.register({
             id:'social-memory',title:'Social Memory',defaultPage:{id:'social-memory',name:'Social'},
-            element:root,launcher:launch,controls,minHeight:220,display:'flex',
+            element:root,launcher:launch,controls:head,minHeight:220,display:'flex',
             onMount(){root.hidden=false;},onRelease(){root.hidden=true;launch.hidden=false;},
         });
     };
     window.addEventListener('wani-roleplay-tools:ready',connect);
     connect();
     return {render(next,ctx,working){
-        if(s!==next){editor=false;tab='Memory';filter='';which='';reveal=false;page=0;}
+        if(s!==next){editor=false;tab='Memory';returnTab='Memory';filter='';which='';reveal=false;page=0;}
         s=next;c=ctx;busy=working;
         draw();
     }};
