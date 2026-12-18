@@ -70,6 +70,9 @@ const ru={
     'Check the entry type, participants and description.':'Проверь тип записи, участников и описание.',
     'Expected JSON with a changes array of up to 3 operations.':'Ожидался JSON с массивом changes до трёх операций.',
     'Unknown operation.':'Неизвестная операция.', 'Unknown or duplicate ID.':'Неизвестный или повторный ID.',
+    'Saving settings…':'Сохраняю настройки…',
+    'Preparing initialization…':'Подготовка к инициализации…',
+    'File operation timed out. Reload the file and verify settings.':'Таверна не ответила вовремя. Перечитай файл и проверь настройки.',
     'Incomplete entry.':'Неполная запись.',
 };
 export function translate(language,text) {

@@ -285,3 +285,29 @@ test('read-only alias bridge, short names, player exclusion and independent plan
     assert.ok(JSON.parse(b.messages[1].content).playerContext.some(p=>p.love===75));
     assert.deepEqual(data,copy);
 });
+
+test('stalled primary upload can be aborted and retried after reloading',async t=>{
+    const files=new Map();
+    const ctrl=new AbortController();
+    const key='timeout-test';
+    t.mock.method(globalThis,'fetch',async(url,opts)=>{
+        if(url!=='/api/files/upload') return files.has(url)?new Response(files.get(url)):new Response(null,{status:404});
+        const {name,data}=JSON.parse(opts.body);
+        if(opts.signal===ctrl.signal && name===key+'.json'){
+            ctrl.abort(new DOMException('Timed out','TimeoutError'));
+            opts.signal.throwIfAborted();
+        }
+        files.set('/user/files/'+name,Buffer.from(data,'base64'));
+        return Response.json({path:'/user/files/'+name});
+    });
+    const db=await read(key);
+    db.settings.output=4000;
+    await persist(key,db);
+    db.settings.output=9000;
+    await assert.rejects(persist(key,db,ctrl.signal),{name:'TimeoutError'});
+    const next=await read(key);
+    assert.equal(next.settings.output,4000);
+    next.settings.output=9000;
+    await persist(key,next);
+    assert.equal((await read(key)).settings.output,9000);
+});

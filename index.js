@@ -28,6 +28,7 @@ function show(s,msg) {
 }
 function report(s,e) {
     if(current!==s) return;
+    if(e?.name==='TimeoutError') return show(s,'File operation timed out. Reload the file and verify settings.');
     const message=e?.name==='AbortError'?'Canceled':String(e?.message||'Error');
     show(s,/JSON|Unexpected|token .*position|unterminated/i.test(message)?'Invalid JSON. No changes were saved.':message.slice(0,180));
 }
@@ -85,7 +86,7 @@ async function reconcile(s,opening=false) {
         if(recap && !db.manualRecap && db.last<recap.at) {db.last=recap.at;changed=true;}
         return changed;
     });
-    if(!valid(s)) return;
+    if(!valid(s)||s.error) return;
     s.count=queue(chat,s.db.last).filter(r=>r.bot).length;
     show(s,status);
 }
@@ -110,7 +111,7 @@ async function initialize(s,ctrl) {
     if(!cfg.model) throw Error('Enter the model ID used by your proxy.');
     const n=batches.length;
     if(!confirm(ru?'Разобрать связи из пересказа? Платных запросов до '+n+' к '+cfg.model+'. Существующие связи сохранятся.':
-        'Initialize relationships from the recap? Up to '+n+' billable requests to '+cfg.model+'. Existing relationships will be kept.')) return;
+        'Initialize relationships from the recap? Up to '+n+' billable requests to '+cfg.model+'. Existing relationships will be kept.')) return show(s,'Canceled');
     let count=0;
     for(const [i,batch] of batches.entries()){
         if(!valid(s)||ctrl.signal.aborted) return;
@@ -134,12 +135,14 @@ async function initialize(s,ctrl) {
 }
 async function run(importing=false,automatic=false) {
     const s=current;
-    if(!valid(s)||active||!s.db||s.error) return;
+    if(!valid(s)) return reset();
+    if(active||!s.db||s.error) return;
     const ctrl=active=new AbortController();
     const limit=importing==='init'?null:setTimeout(()=>ctrl.abort(),90000);
     try {
+        if(importing==='init') show(s,'Preparing initialization…');
         await reconcile(s);
-        if(!valid(s)) return;
+        if(!valid(s)||s.error||ctrl.signal.aborted) return;
         if(importing==='init') return await initialize(s,ctrl);
         const c=context(),db=s.db,cfg=db.settings;
         if(automatic && (!cfg.enabled || cfg.interval<1 || s.count<cfg.interval)) return;
@@ -174,6 +177,7 @@ async function action(kind,value) {
     const s=current;
     if(!valid(s)||!s.db||s.error) return;
     active?.abort();
+    if(kind==='settings') show(s,'Saving settings…');
     try {
         await change(s,db=>{
             if(kind==='settings'){
