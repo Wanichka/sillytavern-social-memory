@@ -1,2 +1,72 @@
-# sillytavern-social-memory
-A SillyTavern extension that tracks NPC relationships, intentions and secrets across scenes. Supports local per-chat storage, optional offscreen simulation and Roleplay Tools.
+# Social Memory for SillyTavern
+
+Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
+
+**Experimental release 0.1.0** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+
+## Install
+
+In SillyTavern, open **Extensions → Install extension** and paste this URL.
+
+```text
+https://github.com/Wanichka/sillytavern-social-memory
+```
+
+Alternatively, extract the extension folder into `data/<user>/extensions/`. Make sure `manifest.json` is directly inside the extension folder. Reload SillyTavern.
+
+## First run
+
+1. Open a chat. Select **Social** in Roleplay Tools or click **◈ Social** if you use the standalone panel.
+2. Open **Recap** to check which message was recognized. Local parsing runs without a model request.
+3. In **Settings**, choose the current Chat Completion proxy or a saved Chat Completion profile. Enter the exact **Model ID** from your provider. Use a model that can return JSON. Keep API keys and proxy credentials in SillyTavern.
+4. Choose **Manual only**, check **Enable memory for this chat**, and click **Save settings**. To test analysis without sending any memories to the main model, set **Main prompt budget** to 0.
+5. After a character replies, click **Memory → Update** and inspect the results. Adjust the frequency when you are ready for automatic updates.
+
+The interface and generated memory descriptions are in English. The prompts ask the model to preserve character names and the language of the roleplay. Imported recap text and manual entries keep their original language.
+
+## Modes
+
+| Mode | What the model can do |
+| --- | --- |
+| Observer | Record facts supported by the story. |
+| Simulator | Also develop existing ties and intentions offscreen within elapsed story time. |
+| Director | Also introduce plausible new relationships, rivalries and plans among established characters. |
+
+**Intensity** controls how proactive Simulator and Director can be. The model may return no changes. It can propose up to three changes per request.
+
+Use **+ Add entry** to record a fact yourself. For one-sided feelings, use the **Participants** field to show direction, for example `A → B`. **Known by** lists who has that information. Pin an entry to prioritize it and protect it from model edits. Archive an entry to exclude it from future prompts. Hiding spoilers only affects the display.
+
+## Automatic recap discovery
+
+Social Memory reads the most recent user or system message containing a nonempty `<npcs_facts>` section and at least one of these sections.
+
+- `<npcs_mentioned>`, `<memorable_events>`, `<visited_locations>`
+- `<secrets>`, `<current_relationships>`, `<planned_events>`, `<active_quests>`
+
+Close each tag and start list items with `-`, `*` or `•`. If an injection exists only in the outgoing prompt, use **Recap → Load file** to read the tagged text. **Use chat** resumes automatic discovery.
+
+Normal updates send selected recap entries alongside recent turns and relevant memories. **Review batch** optionally sends one batch of unseen recap entries for fact extraction. Simulation is disabled for this operation in every mode. The pending count tracks entries the model has yet to see. Only selected facts become memory records. The full parsed list stays in **Recap**.
+
+## Requests and privacy
+
+Automatic requests and main prompt injection start disabled. Once enabled, the default interval is three character replies. Manual actions such as **Update** and **Review batch** can make billable requests even when automatic updates are off. Opening an existing chat does not trigger a paid backfill.
+
+| Default budget | Purpose |
+| --- | --- |
+| ~4,000 input tokens | Selected chat excerpts, character thoughts, time, location, recap entries and memories. Long turns may be shortened. |
+| 500 output tokens | Maximum requested length for the separate model response. |
+| ~450 main prompt tokens | Selected memories in a private `<npc_memory>` block. Set to 0 to disable this block. |
+
+Token estimates depend on the tokenizer. The counter covers successful updates only. A provider may also charge for failed requests. The main model can read facts included in its prompt, even if a character should not know them. Review sensitive entries and use the archive when needed.
+
+## Storage and rollback
+
+The extension uses SillyTavern’s file API. On a local installation, memory lives on disk under `data/<user>/user/files/social-memory-*.json`. A separate `-backup.json` file holds the previous saved version. These files contain private story data and settings. The extension does not store API keys or proxy passwords in them.
+
+Swiping, editing or deleting a processed turn rolls back affected automatic updates and later changes in the current chapter. Manual edits survive rollback. Hiding messages from context does not erase relationships. A new recap posted after the last processed turn starts a new rollback history while keeping existing records.
+
+Use **Settings → Export JSON** before deleting history, renaming a chat or moving to a new branch. **Import JSON** replaces the target chat’s memory and disables automatic updates. Review the connection before re-enabling it.
+
+## Tests
+
+Run `node --test tests/social.test.mjs` with Node.js 24. Tests use fictional data and simulated model and storage requests.

@@ -1,0 +1,193 @@
+import { latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
+import { queue, prepare, injection, recent } from './context.js';
+import { fileKey, read, persist } from './storage.js';
+import { identify, request } from './service.js';
+import { panel } from './panel.js';
+
+const context=()=>SillyTavern.getContext();
+let current=null, active=null, timer, saving=Promise.resolve();
+const id='wani_social_memory';
+const ui=panel({action,run,reset,stop:()=>active?.abort()});
+
+function valid(s) {
+    return !!s && current===s && s.key===fileKey(context());
+}
+function prompt(s) {
+    const c=context();
+    const text=valid(s) && s.db && !s.error ? injection(s.db,recent(c.chat)) : '';
+    c.setExtensionPrompt(id,text,1,1,false,0);
+    if(s) s.prompt=text;
+}
+function show(s,msg) {
+    if(current!==s) return;
+    if(msg!==undefined) s.msg=msg;
+    prompt(s);
+    ui.render(s,context(),!!active);
+}
+function report(s,e) {
+    if(current!==s) return;
+    const message=e?.name==='AbortError'?'Canceled':String(e?.message||'Error');
+    show(s,/JSON|Unexpected|token .*position|unterminated/i.test(message)?'Invalid JSON. No changes were saved.':message.slice(0,180));
+}
+function change(s,fn) {
+    const op=saving.then(async()=>{
+        if(!valid(s) || !s.db || s.error) return false;
+        const next=structuredClone(s.db);
+        if(fn(next)===false) return false;
+        try { await persist(s.key,next); }
+        catch(e) { s.error=true;throw e; }
+        s.db=next;
+        return true;
+    });
+    saving=op.catch(()=>{});
+    return op;
+}
+async function reset(){
+    clearTimeout(timer);
+    active?.abort();
+    active=null;
+    const s=current={key:fileKey(context()),db:null,msg:'',error:false};
+    show(s,s.key?'Loading memory…':'Open a chat to get started.');
+    if(!s.key) return;
+    try {
+        await saving;
+        if(!valid(s)) return;
+        s.db=await read(s.key);
+        if(valid(s)) await reconcile(s,true);
+    } catch(e) {s.error=true;report(s,e);}
+}
+async function reconcile(s,opening=false) {
+    if(!valid(s)||s.error||!s.db) return;
+    const chat=context().chat;
+    const recap=latestRecap(chat);
+    let status=opening?'Ready':s.msg;
+    await change(s,db=>{
+        let changed=false;
+        if(recap && !db.manualRecap && syncRecap(db,recap)) {
+            status='Recap #'+recap.at+' · entries: '+recap.entries.length;
+            changed=true;
+        }
+        if(undoChanged(db,chat)) {
+            status='Chat history changed. Affected automatic updates were undone.';
+            changed=true;
+        }
+        if(!db.rev) {
+            // Do not bill for a backlog when first opening an old chat.
+            db.last=Math.max(recap?.at??-1,chat.length-1);
+            // Until the first request, keep the current turn available for manual analysis.
+            if(chat.length && !chat.at(-1).is_user && !chat.at(-1).is_system) {
+                db.last=Math.max(recap?.at??-1,chat.length-(chat.at(-2)?.is_user?3:2),-1);
+            }
+            changed=true;
+        } else if(db.last>=chat.length) {db.last=chat.length-1;changed=true;}
+        if(recap && !db.manualRecap && db.last<recap.at) {db.last=recap.at;changed=true;}
+        return changed;
+    });
+    if(!valid(s)) return;
+    s.count=queue(chat,s.db.last).filter(r=>r.bot).length;
+    show(s,status);
+}
+function schedule(automatic=false){
+    clearTimeout(timer);
+    const s=current;
+    if(!valid(s)||!s.db||s.error) return;
+    timer=setTimeout(async()=>{
+        try {
+            await reconcile(s);
+            if(!valid(s)) return;
+            const cfg=s.db.settings;
+            if(automatic && cfg.enabled && cfg.interval>0 && s.count>=cfg.interval && !active) await run(false,true);
+        } catch(e) {report(s,e);}
+    },automatic?1400:350);
+}
+async function run(importing=false,automatic=false) {
+    const s=current;
+    if(!valid(s)||active||!s.db||s.error) return;
+    const ctrl=active=new AbortController();
+    const limit=setTimeout(()=>ctrl.abort(),90000);
+    try {
+        await reconcile(s);
+        if(!valid(s)) return;
+        const c=context(),db=s.db,cfg=db.settings;
+        if(automatic && (!cfg.enabled || cfg.interval<1 || s.count<cfg.interval)) return;
+        const build=input=>prepare(c.chat,{...db,settings:{...cfg,input}},c.name1,importing);
+        const batch=build(cfg.input);
+        if(batch.refs.some(([i])=>i<0)) throw Error('Invalid message reference.');
+        show(s,importing?'Reviewing a recap batch…':'Analyzing recent turns…');
+        const result=await request(c,cfg,batch,ctrl.signal,build);
+        if(!valid(s)||ctrl.signal.aborted) return;
+        const ops=parseReply(result.content,batch.allowed);
+        let count=0;
+        const applied=await change(s,next=>{
+            if(ctrl.signal.aborted || next.rev!==db.rev || batch.refs.some(([i,h])=>fingerprint(context().chat[i])!==h)) return false;
+            count=commit(next,batch,ops);
+            next.stats.calls++;
+            next.stats.input+=result.input;
+            next.stats.output+=result.output;
+        });
+        if(valid(s)) {
+            s.count=queue(context().chat,s.db.last).filter(r=>r.bot).length;
+            s.msg=applied?'Changes: '+count+' · input '+result.input+' / output '+result.output:'The chat changed during analysis. Result discarded.';
+        }
+    } catch(e) {
+        report(s,ctrl.signal.aborted?new DOMException('Canceled','AbortError'):e);
+    } finally {
+        clearTimeout(limit);
+        if(active===ctrl) active=null;
+        if(valid(s)) show(s);
+    }
+}
+async function action(kind,value) {
+    const s=current;
+    if(!valid(s)||!s.db||s.error) return;
+    active?.abort();
+    try {
+        await change(s,db=>{
+            if(kind==='settings'){
+                const cfg={...defaults,...value};
+                if(!cfg.model && cfg.enabled) throw Error('Enter the model ID used by your proxy.');
+                try {cfg.connection=cfg.model?identify(context(),cfg.profile):'';}
+                catch(e) {if(cfg.enabled) throw e;cfg.connection='';}
+                db.settings=cfg;
+            } else if(kind==='import'){
+                const copy=validate(JSON.parse(value));
+                Object.assign(db,copy,{rev:db.rev,settings:{...db.settings,enabled:false},log:[],last:context().chat.length-1});
+                if(db.recap) {db.recap.at=-1;db.manualRecap=true;}
+            } else if(kind==='recap') {
+                const recap=parseRecap(value);
+                if(!recap) throw Error('No valid recap sections found.');
+                syncRecap(db,recap);
+                db.manualRecap=true;
+            } else if(kind==='auto') {
+                db.manualRecap=false;
+                const rec=latestRecap(context().chat);
+                if(rec) syncRecap(db,rec);
+            } else {
+                const idx=db.records.findIndex(r=>r.id===value.id);
+                if(kind==='remove') {
+                    if(idx>=0) db.records.splice(idx,1);
+                } else {
+                    value.stamp='manual-'+Date.now();
+                    if(idx<0) db.records.push(value);
+                    else db.records[idx]=value;
+                }
+            }
+        });
+        show(s,'Saved to disk');
+    }catch(e){report(s,e);}
+}
+const c=context(),events=c.eventTypes;
+for(const name of ['CHAT_CHANGED','CHAT_DELETED']) if(events[name]) c.eventSource.on(events[name],reset);
+for(const name of ['MESSAGE_SENT','MESSAGE_EDITED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','MESSAGE_DELETED','MESSAGE_UPDATED','MESSAGE_RECEIVED','GENERATION_ENDED']) {
+    if(events[name]) c.eventSource.on(events[name],()=>schedule(name==='GENERATION_ENDED'||name==='MESSAGE_RECEIVED'));
+}
+globalThis.waniSocialMemoryPrepare=async(_chat,_size,_abort,type)=>{
+    if(!valid(current)) await reset();
+    if(!current?.db) return;
+    try {
+        await reconcile(current);
+        if(['quiet','impersonate'].includes(type)) prompt(null);
+    } catch(e) {report(current,e);}
+};
+c.eventSource.on(events.APP_READY,reset);
+reset();

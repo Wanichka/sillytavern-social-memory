@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {empty,latestRecap,syncRecap,undoChanged,parseReply,commit,makeRow,extract} from '../core.js';
+import {prepare, injection,estimate} from '../context.js';
+import {fileKey,read,persist} from '../storage.js';
+import {identify,request} from '../service.js';
+
+const recap='<npcs_facts>\n- Mina: engineer.\n- Sol: navigator.\n</npcs_facts>\n<secrets>\n- A lost book.\n</secrets>';
+const chat=[{is_user:true,mes:recap},{is_user:true,name:'Player',mes:'Hello'},
+    {name:'Mina',mes:'<scene_prep>private</scene_prep>Hi!<infoblock><date>01/04</date><char_thoughts>Book</char_thoughts><outfit>big</outfit></infoblock>'}];
+const addition={op:'add',kind:'intention',people:'Mina',known:'Mina',text:'Return the book 📖'};
+function setup() {
+    const d=empty();
+    syncRecap(d,latestRecap(chat));
+    d.last=0; d.settings.enabled=true;
+    return d;
+}
+test('reads latest valid recap and tracks only changed entries',()=>{
+    const d=setup();
+    const newer=[...chat,{is_user:true,mes:recap.replace('engineer','writer')},{is_user:true,mes:'<npcs_facts>'}];
+    d.pending=[];
+    syncRecap(d,latestRecap(newer));
+    assert.equal(d.recap.at,3);
+    assert.equal(d.pending.length,1);
+    assert.equal(syncRecap(d,latestRecap(newer)),false);
+    assert.equal(latestRecap([{mes:recap}]),null);
+});
+test('strip prep and infoblock except context and thoughts',()=>{
+    const t=JSON.stringify(extract(chat[2]));
+    assert.match(t,/Book/);assert.doesNotMatch(t,/private|outfit|big/);
+    assert.equal(extract({mes:'(OOC: test)'}),'');
+});
+test('hiding messages and replacing the recap preserve existing social ties',()=>{
+    const d=setup();
+    commit(d,prepare(chat,d,'Player'),[addition]);
+    const hidden=chat.map(m=>({...m,is_system:true}));
+    assert.equal(undoChanged(d,hidden),false);
+    syncRecap(d,latestRecap([...hidden,{is_user:true,mes:recap.replace('engineer','writer')}]));
+    assert.equal(d.last,3);
+    assert.equal(undoChanged(d,[]),false);
+    assert.equal(d.records[0].text,addition.text);
+});
+test('three long exchanges fit one budget and keep each ending',()=>{
+    const d=setup();
+    const turns=[chat[0],...Array.from({length:6},(_,i)=>({is_user:i%2===0,mes:'start'+'é'.repeat(5400)+'end'}))];
+    const b=prepare(turns,d,'Player');
+    assert.equal(b.end,6);
+    assert.ok(estimate(b.messages.map(m=>m.content).join(' '))<=d.settings.input);
+    assert.ok(JSON.parse(b.messages[1].content).turns.every(t=>t[1].endsWith('end')));
+});
+test('profile override and tokenizer resizing use one model request',async()=>{
+    const d=setup(),profile={id:'side',api:'mock',model:'other'};
+    let calls=0,counts=0;
+    const c={extensionSettings:{connectionManager:{profiles:[profile]}},CONNECT_API_MAP:{mock:{selected:'openai'}},
+        getTokenCountAsync:async()=>++counts===1?4200:3500,
+        ConnectionManagerRequestService:{sendRequest:async(id,m,n,opts,o)=>{
+            calls++;
+            assert.equal(id,'side'); assert.equal(o.model,'cheap'); assert.equal(opts.includePreset,false);
+            return {candidates:[{content:{parts:[{thought:true,text:'skip'},{text:'{"changes":[]}'}]}}]};
+        }}};
+    const cfg={...d.settings,connection:identify(c,'side'),profile:'side',model:'cheap'};
+    const build=input=>prepare(chat,{...d,settings:{...cfg,input}},'Player');
+    const r=await request(c,cfg,build(cfg.input),new AbortController().signal,build);
+    assert.equal(r.content,'{"changes":[]}');assert.equal(calls,1);assert.equal(counts,2);
+});
+test('new entries, swipe rollback, manual edit survives',()=>{
+    const d=setup(),b=prepare(chat,d,'Player');
+    assert.equal(commit(d,b,[addition,addition]),1);
+    assert.equal(undoChanged(d,chat),false);
+    const prev=structuredClone(d);
+    const swiped=[...chat.slice(0,2),{...chat[2],swipe_id:1}];
+    assert.equal(undoChanged(d,swiped),true);
+    assert.equal(d.records.length,0);
+    assert.equal(d.last,0); assert.equal(d.pending.length,3);
+    prev.records[0].stamp='manual';
+    undoChanged(prev,chat.slice(0,2));
+    assert.equal(prev.records.length,1);
+});
+test('archive is reversible, pinned facts cannot be changed by the model',()=>{
+    const d=setup(),row=makeRow(addition,'id','');
+    d.records.push(row);
+    const b=prepare(chat,d,'Player');
+    const ops=parseReply('{"changes":[{"op":"archive","id":"id"}]}',b.allowed);
+    commit(d,b,ops);assert.equal(d.records[0].archived,true);
+    undoChanged(d,chat.slice(0,1));assert.equal(d.records[0].archived,false);
+    d.records[0].pinned=true;
+    assert.equal(commit(d,b,ops),0);
+});
+test('reject invalid model operations and stale IDs',()=>{
+    assert.throws(()=>parseReply('{"changes":[{"op":"archive","id":"x"}]}',new Set()));
+    assert.throws(()=>parseReply('{"changes":[{"op":"drop"}]}',new Set()));
+    assert.throws(()=>parseReply('partial',new Set()));
+    assert.deepEqual(parseReply('{"changes":[]}',new Set()),[]);
+});
+test('recap extraction does not advance chat cursor or simulate',()=>{
+    const d=setup();
+    d.settings.mode='director';
+    const b=prepare(chat,d,'Player',true);
+    assert.match(b.messages[0].content,/No simulation/);
+    assert.equal(b.end,0);
+    assert.equal(b.used.length,3);
+});
+test('prompt limited, archived and disabled records omitted',()=>{
+    const d=setup();
+    d.records=Array.from({length:50},(_,i)=>makeRow({...addition,text:String(i)+' '+addition.text},String(i),''));
+    d.records[1].archived=true;d.records[1].text='do not show';
+    const p=injection(d,'Mina');
+    assert.ok(estimate(p)<=450);assert.match(p,/Mina/);assert.doesNotMatch(p,/do not show/);
+    d.settings.enabled=false;assert.equal(injection(d,''),'');
+});
+test('disk storage via Tavern, unicode, backup and conflicting writer',async()=>{
+    const files=new Map();
+    const c={chatId:'one',name2:'first',getRequestHeaders:()=>({})};
+    const key=fileKey(c);
+    assert.notEqual(key,fileKey({...c,chatId:'two'}));
+    globalThis.SillyTavern={getContext:()=>c};
+    globalThis.fetch=async (url,opts)=>{
+        if(url==='/api/files/upload'){
+            const {name,data}=JSON.parse(opts.body);
+            files.set('/user/files/'+name,Buffer.from(data,'base64').toString('utf8'));
+            return Response.json({path:'/user/files/'+name});
+        }
+        return files.has(url)?new Response(files.get(url)):new Response(null,{status:404});
+    };
+    const d=await read(key);
+    d.records.push(makeRow(addition,'id',''));
+    await persist(key,d);
+    const stale=await read(key);
+    await persist(key,d);
+    assert.equal((await read(key,true)).rev,1);
+    assert.equal((await read(key)).records[0].text,addition.text);
+    await assert.rejects(persist(key,stale));
+});
+test('side request uses override without changing main model or supplying full preset',async()=>{
+    const c={mainApi:'openai',chatCompletionSettings:{chat_completion_source:'makersuite',reverse_proxy:'https://example.invalid',google_model:'main'},
+        ChatCompletionService:{sendRequest:async p=>{
+            assert.equal(p.model,'test');assert.equal(p.messages.length,2);
+            return {choices:[{message:{content:'{"changes":[]}'}}],usage:{prompt_tokens:123,completion_tokens:10}};
+        }}};
+    const db=setup();
+    const cfg={...db.settings,connection:identify(c,''),model:'test'};
+    const r=await request(c,cfg,prepare(chat,db,'Player'),new AbortController().signal);
+    assert.equal(r.input,123);assert.equal(c.chatCompletionSettings.google_model,'main');
+    c.chatCompletionSettings.reverse_proxy='changed';
+    await assert.rejects(request(c,cfg,prepare(chat,db,'Player'),new AbortController().signal));
+});

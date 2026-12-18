@@ -1,0 +1,13 @@
+{
+    "display_name": "Social Memory",
+    "loading_order": 60,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Wanichka",
+    "version": "0.1.0",
+    "auto_update": false,
+    "generate_interceptor": "waniSocialMemoryPrepare",
+    "homePage": "https://github.com/Wanichka/sillytavern-social-memory"
+}
