@@ -1,1 +1,1 @@
-{"name":"sillytavern-social-memory","version":"0.1.6","private":true,"type":"module","scripts":{"test":"node --test tests/social.test.mjs"}}
+{"name":"sillytavern-social-memory","version":"0.1.7","private":true,"type":"module","scripts":{"test":"node --test tests/social.test.mjs"}}

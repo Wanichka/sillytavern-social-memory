@@ -1,3 +1,4 @@
+import {tracker} from './tracker.js';
 import {interfaceLanguage} from './i18n.js';
 import { addRelationships, latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
 import { relationshipBatches, queue, prepare, injection, recent } from './context.js';
@@ -15,7 +16,7 @@ function valid(s) {
 }
 function prompt(s) {
     const c=context();
-    const text=valid(s) && s.db && !s.error ? injection(s.db,recent(c.chat)) : '';
+    const text=valid(s) && s.db && !s.error ? injection(s.db,recent(c.chat),tracker(c)) : '';
     c.setExtensionPrompt(id,text,1,1,false,0);
     if(s) s.prompt=text;
 }
@@ -122,7 +123,7 @@ async function initialize(s,ctrl) {
         if(!valid(s)||ctrl.signal.aborted) return;
         const applied=await change(s,db=>{
             if(db.rev!==rev||ctrl.signal.aborted) return false;
-            count+=addRelationships(db,batch,result.content);
+            count+=addRelationships(db,batch,result.content,tracker(context()));
             db.stats.calls++;
             db.stats.input+=result.input;
             db.stats.output+=result.output;
@@ -142,13 +143,13 @@ async function run(importing=false,automatic=false) {
         if(importing==='init') return await initialize(s,ctrl);
         const c=context(),db=s.db,cfg=db.settings;
         if(automatic && (!cfg.enabled || cfg.interval<1 || s.count<cfg.interval)) return;
-        const build=input=>prepare(c.chat,{...db,settings:{...cfg,input}},c.name1,importing);
+        const build=input=>prepare(c.chat,{...db,settings:{...cfg,input}},c.name1,importing,tracker(c));
         const batch=build(cfg.input);
         if(batch.refs.some(([i])=>i<0)) throw Error('Invalid message reference.');
         show(s,importing?'Reviewing a recap batch…':'Analyzing recent turns…');
         const result=await request(c,cfg,batch,ctrl.signal,build);
         if(!valid(s)||ctrl.signal.aborted) return;
-        const ops=parseReply(result.content,batch.allowed);
+        const ops=tracker(context()).filter(parseReply(result.content,batch.allowed),db.records);
         let count=0;
         const applied=await change(s,next=>{
             if(ctrl.signal.aborted || next.rev!==db.rev || batch.refs.some(([i,h])=>fingerprint(context().chat[i])!==h)) return false;

@@ -160,12 +160,12 @@ export function commit(db,batch,ops) {
     return changes.length;
 }
 
-export function addRelationships(db,batch,content) {
+export function addRelationships(db,batch,content,links) {
     const ops=parseReply(content,new Set(),true);
     const key=s=>s.toLowerCase().replace(/->/g,'→').replace(/\s+/g,'');
     const seen=new Set(db.records.filter(r=>r.kind==='relationship').map(r=>key(r.people)));
     let count=0;
-    for(const op of ops) {
+    for(const op of links?links.filter(ops,db.records):ops) {
         const pair=key(clean(op.people,180));
         if(seen.has(pair)) continue;
         seen.add(pair);

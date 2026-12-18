@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.6** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.7** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -34,6 +34,12 @@ Changing either language sends no model request. Existing entries, the source re
 ## Initialize relationships
 
 Open **Recap → Initialize relationships**. Confirm the maximum number of billable requests before sending the recap in batches. This reads all uninitialized entries, including those previously used as background. Each batch saves separately. Stop and resume with the same button. The model extracts explicit ties only, up to 16 per batch. Existing directional pairs are skipped by name, including archived ones. Aliases may cause duplicates. Initialization does not enable automatic updates.
+
+## Relationship Memory Tracker
+
+Social Memory reads names, aliases and display names from the current chat’s Relationship Memory Tracker metadata. Up to five matching characters’ scores and short dynamics may be sent to the configured analysis model within the input budget. The tracker is never modified. The extension also works without it.
+
+Direct player relationships are excluded from new records and model context. Existing entries remain on disk. NPC intentions, secrets and consequential events may still involve the player. Use the same player name in the recap and chat.
 
 ## Modes
 

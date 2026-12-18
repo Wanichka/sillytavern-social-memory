@@ -262,3 +262,26 @@ test('initialize from all recap entries, keep prior ties and resume',async()=>{
     assert.equal(relationshipBatches(d,'Player').length,0);
     assert.equal(d.last,0);
 });
+
+test('read-only alias bridge, short names, player exclusion and independent plans',async()=>{
+    const {tracker}=await import('../tracker.js');
+    const data={Ли:{aliases:['Капитан Ли'],love:75,dynamic:'Close'},Mina:{trust:40}};
+    const copy=structuredClone(data);
+    const links=tracker({name1:'Player',chatMetadata:{rm_tracker_memory:data}});
+    const op={...addition,kind:'relationship',people:'Капитан Ли → Mina'};
+    assert.equal(links.resolve('Капитан Ли и Лилия'),'Ли и Лилия');
+    assert.equal(links.relevant('Ли')[0].love,75);
+    assert.deepEqual(links.relevant('Лилия'),[]);
+    assert.equal(links.filter([op])[0].people,'Ли → Mina');
+    assert.equal(links.filter([op],[{...op,people:'Ли → Mina'}]).length,0);
+    for(const people of ['Player → Mina','Mina -> Player']){
+        assert.equal(links.filter([{...op,people}]).length,0);
+        assert.equal(links.filter([{...addition,people}]).length,1);
+    }
+    const d=setup();
+    d.records=[makeRow({...op,people:'Mina → Player'},'old','')];
+    assert.equal(injection(d,'Mina',links),'');
+    const b=prepare([...chat,{name:'Mina',mes:'Ли'}],d,'Player',false,links);
+    assert.ok(JSON.parse(b.messages[1].content).playerContext.some(p=>p.love===75));
+    assert.deepEqual(data,copy);
+});
