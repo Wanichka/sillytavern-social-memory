@@ -99,6 +99,7 @@ export function panel(handlers) {
             actions.append(busy?run:button('Review batch',()=>handlers.run(true),'primary'),
                 button('Load file',()=>pick(data=>act('recap',data))),
                 button('Use chat',()=>act('auto')));
+            if(!busy && db.recap) body.append(button('Initialize relationships',()=>handlers.run('init'),'primary'));
             const source=db.manualRecap?t('Imported file'):db.recap?t('Chat message #')+db.recap.at:t('No recap found');
             body.append(el('small',{},source+' · '+t('Entries')+': '+(db.recap?.entries.length??0)+
                 ' · '+t('Pending review')+': '+db.pending.length+'. '+

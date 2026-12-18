@@ -119,12 +119,13 @@ export function makeRow(item,id,date,origin='manual') {
     row.stamp=hash(JSON.stringify(row));
     return row;
 }
-export function parseReply(raw, allowed) {
+export function parseReply(raw, allowed, initializing=false) {
     const src=String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
     const data=JSON.parse(src);
-    if (!Array.isArray(data?.changes) || data.changes.length>3) throw Error('Expected JSON with a changes array of up to 3 operations.');
+    if (!Array.isArray(data?.changes) || data.changes.length>(initializing?16:3)) throw Error('Expected JSON with a changes array of up to 3 operations.');
     const seen=new Set();
     for(const op of data.changes) {
+        if(initializing && (op?.op!=='add'||op.kind!=='relationship')) throw Error('Unknown operation.');
         if(!op || !['add','update','archive'].includes(op.op)) throw Error('Unknown operation.');
         if(op.op!=='add') {
             if(!allowed.has(op.id) || seen.has(op.id)) throw Error('Unknown or duplicate ID.');
@@ -157,4 +158,22 @@ export function commit(db,batch,ops) {
     db.pending=db.pending.filter(id=>!used.has(id));
     db.rosterOffset++;
     return changes.length;
+}
+
+export function addRelationships(db,batch,content) {
+    const ops=parseReply(content,new Set(),true);
+    const key=s=>s.toLowerCase().replace(/->/g,'→').replace(/\s+/g,'');
+    const seen=new Set(db.records.filter(r=>r.kind==='relationship').map(r=>key(r.people)));
+    let count=0;
+    for(const op of ops) {
+        const pair=key(clean(op.people,180));
+        if(seen.has(pair)) continue;
+        seen.add(pair);
+        db.records.push(makeRow(op,'init-'+hash(pair),'','recap'));
+        count++;
+    }
+    const ids=new Set(batch.used);
+    db.initializedEntries=[...new Set([...(db.initializedEntries??[]),...ids])];
+    db.pending=db.pending.filter(id=>!ids.has(id));
+    return count;
 }

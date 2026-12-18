@@ -243,3 +243,22 @@ test('panel translates status counters and errors without changing identifiers',
     }
     assert.equal(statusText('ru','Provider error 123'),'Provider error 123');
 });
+
+test('initialize from all recap entries, keep prior ties and resume',async()=>{
+    const {relationshipBatches}=await import('../context.js');
+    const {addRelationships}=await import('../core.js');
+    const d=setup(); d.pending=[];
+    d.settings.language='ru';
+    d.recap.entries=Array.from({length:25},(_,i)=>({id:String(i),section:'npcs_facts',value:'Example '+i}));
+    const batches=relationshipBatches(d,'Player');
+    assert.equal(batches.length,3);
+    assert.match(batches[0].messages[0].content,/Russian/);
+    const row={...addition,kind:'relationship',people:'A → B'};
+    const reply=JSON.stringify({changes:[row,{...row,people:'B → A'}]});
+    assert.equal(addRelationships(d,batches[0],reply),2);
+    assert.equal(relationshipBatches(d,'Player').length,2);
+    assert.throws(()=>addRelationships(d,batches[1],JSON.stringify({changes:[addition]})));
+    for(const b of batches.slice(1))assert.equal(addRelationships(d,b,reply),0);
+    assert.equal(relationshipBatches(d,'Player').length,0);
+    assert.equal(d.last,0);
+});

@@ -13,6 +13,7 @@ export function saveInterfaceLanguage(c,language) {
     c.saveSettingsDebounced();
 }
 const ru={
+    'Initialize relationships':'Инициализировать отношения',
     'Memory':'Память', 'Recap':'Пересказ', 'Archive':'Архив', 'Settings':'Настройки',
     'Observer':'Наблюдатель', 'Simulator':'Симулятор', 'Director':'Режиссёр',
     'Off':'Выключено', 'Stop':'Остановить', 'Update':'Обновить', '+ Add entry':'+ Запись',

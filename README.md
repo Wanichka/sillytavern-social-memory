@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.5** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.6** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -30,6 +30,10 @@ Alternatively, extract the extension folder into `data/<user>/extensions/`. Make
 В разделе **Settings → Interface language** выбери **Русский**. Чтобы модель вела записи по-русски, в нужном чате выбери **Настройки → Язык записей → Русский → Сохранить настройки**.
 
 Changing either language sends no model request. Existing entries, the source recap and the roleplay keep their original language.
+
+## Initialize relationships
+
+Open **Recap → Initialize relationships**. Confirm the maximum number of billable requests before sending the recap in batches. This reads all uninitialized entries, including those previously used as background. Each batch saves separately. Stop and resume with the same button. The model extracts explicit ties only, up to 16 per batch. Existing directional pairs are skipped by name, including archived ones. Aliases may cause duplicates. Initialization does not enable automatic updates.
 
 ## Modes
 

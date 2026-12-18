@@ -1,5 +1,6 @@
-import { latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
-import { queue, prepare, injection, recent } from './context.js';
+import {interfaceLanguage} from './i18n.js';
+import { addRelationships, latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
+import { relationshipBatches, queue, prepare, injection, recent } from './context.js';
 import { fileKey, read, persist } from './storage.js';
 import { identify, request } from './service.js';
 import { panel } from './panel.js';
@@ -100,14 +101,45 @@ function schedule(automatic=false){
         } catch(e) {report(s,e);}
     },automatic?1400:350);
 }
+async function initialize(s,ctrl) {
+    const c=context(), cfg=s.db.settings;
+    const ru=interfaceLanguage(c)==='ru';
+    const batches=relationshipBatches(s.db,c.name1);
+    if(!batches.length) return show(s,!s.db.recap?'No valid recap sections found.':'No new recap entries.');
+    if(!cfg.model) throw Error('Enter the model ID used by your proxy.');
+    const n=batches.length;
+    if(!confirm(ru?'Разобрать связи из пересказа? Платных запросов до '+n+' к '+cfg.model+'. Существующие связи сохранятся.':
+        'Initialize relationships from the recap? Up to '+n+' billable requests to '+cfg.model+'. Existing relationships will be kept.')) return;
+    let count=0;
+    for(const [i,batch] of batches.entries()){
+        if(!valid(s)||ctrl.signal.aborted) return;
+        const rev=s.db.rev;
+        show(s,(ru?'Разбор связей ':'Relationships ')+(i+1)+'/'+n);
+        const timeout=setTimeout(()=>ctrl.abort(),90000);
+        let result;
+        try {result=await request(c,cfg,batch,ctrl.signal);}
+        finally {clearTimeout(timeout);}
+        if(!valid(s)||ctrl.signal.aborted) return;
+        const applied=await change(s,db=>{
+            if(db.rev!==rev||ctrl.signal.aborted) return false;
+            count+=addRelationships(db,batch,result.content);
+            db.stats.calls++;
+            db.stats.input+=result.input;
+            db.stats.output+=result.output;
+        });
+        if(!applied) return show(s,'The chat changed during analysis. Result discarded.');
+    }
+    show(s,(ru?'Добавлено связей: ':'Relationships added: ')+count);
+}
 async function run(importing=false,automatic=false) {
     const s=current;
     if(!valid(s)||active||!s.db||s.error) return;
     const ctrl=active=new AbortController();
-    const limit=setTimeout(()=>ctrl.abort(),90000);
+    const limit=importing==='init'?null:setTimeout(()=>ctrl.abort(),90000);
     try {
         await reconcile(s);
         if(!valid(s)) return;
+        if(importing==='init') return await initialize(s,ctrl);
         const c=context(),db=s.db,cfg=db.settings;
         if(automatic && (!cfg.enabled || cfg.interval<1 || s.count<cfg.interval)) return;
         const build=input=>prepare(c.chat,{...db,settings:{...cfg,input}},c.name1,importing);
@@ -151,7 +183,7 @@ async function action(kind,value) {
                 db.settings=cfg;
             } else if(kind==='import'){
                 const copy=validate(JSON.parse(value));
-                Object.assign(db,copy,{rev:db.rev,settings:{...db.settings,enabled:false},log:[],last:context().chat.length-1});
+                Object.assign(db,{initializedEntries:[]},copy,{rev:db.rev,settings:{...db.settings,enabled:false},log:[],last:context().chat.length-1});
                 if(db.recap) {db.recap.at=-1;db.manualRecap=true;}
             } else if(kind==='recap') {
                 const recap=parseRecap(value);
