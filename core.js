@@ -13,11 +13,7 @@ export const modes = {
     simulator: 'Also develop existing relationships or intentions offscreen if supported. Do not start unrelated subplots.',
     director: 'Established NPCs may form new ties and pursue plans based on their motives, history and circumstances. Friendship, cooperation, attraction, rivalry and intrigue are all optional. Never force drama.',
 };
-export const memoryLanguages = {
-    en: 'English', ru: 'Russian', uk: 'Ukrainian', pl: 'Polish',
-    de: 'German', es: 'Spanish', fr: 'French', it: 'Italian', pt: 'Portuguese',
-    zh: 'Chinese', ja: 'Japanese', ko: 'Korean',
-};
+export const memoryLanguages = {en:'English', ru:'Russian'};
 export function memoryLanguage(code) {
     return Object.hasOwn(memoryLanguages,code) ? code : 'en';
 }

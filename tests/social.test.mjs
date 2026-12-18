@@ -1,3 +1,4 @@
+import {interfaceLanguage,saveInterfaceLanguage,languageNames,translate,statusText} from '../i18n.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {memoryLanguages,empty,latestRecap,syncRecap,undoChanged,parseReply,commit,makeRow,extract} from '../core.js';
@@ -205,4 +206,37 @@ test('side request uses override without changing main model or supplying full p
     assert.equal(r.input,123);assert.equal(c.chatCompletionSettings.google_model,'main');
     c.chatCompletionSettings.reverse_proxy='changed';
     await assert.rejects(request(c,cfg,prepare(chat,db,'Player'),new AbortController().signal));
+});
+
+test('only English and Russian are offered for both independent language settings',()=>{
+    assert.deepEqual(Object.keys(memoryLanguages),['en','ru']);
+    assert.deepEqual(Object.keys(languageNames),['en','ru']);
+    const d=setup();
+    d.settings.language='es';
+    assert.match(prepare(chat,d,'Player').messages[0].content,/descriptions in English/);
+    const c={getCurrentLocale:()=> 'ru-RU',extensionSettings:{},saveSettingsDebounced(){this.saved=true;}};
+    assert.equal(interfaceLanguage(c),'ru');
+    assert.equal(interfaceLanguage({getCurrentLocale:()=> 'fr'}),'en');
+    d.settings.language='ru';
+    const before=prepare(chat,d,'Player').messages;
+    saveInterfaceLanguage(c,'en');
+    assert.equal(c.saved,true);
+    assert.equal(interfaceLanguage({...c,chatId:'other'}),'en');
+    assert.deepEqual(prepare(chat,d,'Player').messages,before);
+    saveInterfaceLanguage(c,'ru');
+    saveInterfaceLanguage(c,'fr');
+    assert.equal(interfaceLanguage(c),'ru');
+    assert.equal(d.settings.language,'ru');
+});
+test('panel translates status counters and errors without changing identifiers',()=>{
+    assert.equal(translate('ru','Settings'),'Настройки');
+    for(const text of ['Recap #7 · entries: 31','Changes: 3 · input 100 / output 26',
+        'Could not save sample.json · HTTP 403','SillyTavern counted 146 tokens. Increase the input budget.',
+        'No new replies to analyze.','Invalid JSON. No changes were saved.']){
+        assert.equal(statusText('en',text),text);
+        const ru=statusText('ru',text);
+        assert.match(ru,/[а-яё]/i);
+        assert.deepEqual(ru.match(/\d+/g),text.match(/\d+/g));
+    }
+    assert.equal(statusText('ru','Provider error 123'),'Provider error 123');
 });
