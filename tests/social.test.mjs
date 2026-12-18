@@ -92,6 +92,21 @@ test('reject invalid model operations and stale IDs',()=>{
     assert.throws(()=>parseReply('partial',new Set()));
     assert.deepEqual(parseReply('{"changes":[]}',new Set()),[]);
 });
+test('Director permits a quiet turn at every intensity without inventing a social change',()=>{
+    for(const intensity of ['low','medium','high']) {
+        const d=setup();
+        Object.assign(d.settings,{mode:'director',intensity});
+        d.records.push(makeRow(addition,'id',''));
+        const batch=prepare(chat,d,'Player');
+        const prompt=batch.messages[0].content;
+        assert.match(prompt,/Friendship, cooperation, attraction, rivalry and intrigue are all optional/);
+        assert.match(prompt,/No quota/);
+        assert.match(prompt,/Never force drama/);
+        const before=structuredClone(d.records);
+        assert.equal(commit(d,batch,parseReply('{"changes":[]}',batch.allowed)),0);
+        assert.deepEqual(d.records,before);
+    }
+});
 test('recap extraction does not advance chat cursor or simulate',()=>{
     const d=setup();
     d.settings.mode='director';

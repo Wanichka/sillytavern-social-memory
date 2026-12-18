@@ -11,7 +11,7 @@ export const types = {
 export const modes = {
     observer: 'Record only explicit facts from the evidence. No simulation.',
     simulator: 'Also develop existing relationships or intentions offscreen if supported. Do not start unrelated subplots.',
-    director: 'Also allow plausible new relationships, rivalries, plans and intrigue among established NPCs. Never force drama.',
+    director: 'Established NPCs may form new ties and pursue plans based on their motives, history and circumstances. Friendship, cooperation, attraction, rivalry and intrigue are all optional. Never force drama.',
 };
 export const defaults = {
     enabled: false, profile: '', model: '', mode: 'simulator', intensity: 'medium',

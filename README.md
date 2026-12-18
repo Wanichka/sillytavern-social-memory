@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.0** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.1** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -30,9 +30,9 @@ The interface and generated memory descriptions are in English. The prompts ask 
 | --- | --- |
 | Observer | Record facts supported by the story. |
 | Simulator | Also develop existing ties and intentions offscreen within elapsed story time. |
-| Director | Also introduce plausible new relationships, rivalries and plans among established characters. |
+| Director | Let established NPCs form new ties or pursue plans when their motives and circumstances support it. Conflict is optional. |
 
-**Intensity** controls how proactive Simulator and Director can be. The model may return no changes. It can propose up to three changes per request.
+**Intensity** controls how proactive Simulator and Director can be. Higher intensity does not require more conflict. The model may return no changes. It can propose up to three changes per request.
 
 Use **+ Add entry** to record a fact yourself. For one-sided feelings, use the **Participants** field to show direction, for example `A → B`. **Known by** lists who has that information. Pin an entry to prioritize it and protect it from model edits. Archive an entry to exclude it from future prompts. Hiding spoilers only affects the display.
 
