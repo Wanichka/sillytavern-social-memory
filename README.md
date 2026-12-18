@@ -2,7 +2,7 @@
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.1** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.2** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -22,7 +22,11 @@ Alternatively, extract the extension folder into `data/<user>/extensions/`. Make
 4. Choose **Manual only**, check **Enable memory for this chat**, and click **Save settings**. To test analysis without sending any memories to the main model, set **Main prompt budget** to 0.
 5. After a character replies, click **Memory → Update** and inspect the results. Adjust the frequency when you are ready for automatic updates.
 
-The interface and generated memory descriptions are in English. The prompts ask the model to preserve character names and the language of the roleplay. Imported recap text and manual entries keep their original language.
+### Memory language
+
+In **Settings → Memory language**, choose a language such as **Russian**, then click **Save settings**. The choice is saved per chat. English is the default, including for chats created before version 0.1.2.
+
+The model uses this language for new or updated descriptions in every mode and during **Review batch**, even when the recap is in a different language. Changing the setting costs no tokens and leaves existing entries intact. The original recap, the English interface and the language of the roleplay stay unchanged.
 
 ## Modes
 

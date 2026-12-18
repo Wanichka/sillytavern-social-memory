@@ -1,4 +1,4 @@
-import {makeRow,types,sections} from './core.js';
+import {makeRow,types,sections,memoryLanguages,memoryLanguage} from './core.js';
 import {estimate} from './context.js';
 import {profiles} from './service.js';
 
@@ -134,6 +134,8 @@ export function panel(handlers) {
         field('enabled','Enable memory for this chat',el('input',{type:'checkbox',checked:cfg.enabled}));
         field('profile','Connection',select(prof,cfg.profile));
         field('model','Model ID',el('input',{value:cfg.model,placeholder:'Exact model ID from your proxy',maxLength:160}));
+        field('language','Memory language',select(memoryLanguages,memoryLanguage(cfg.language)));
+        body.append(el('small',{},'Applies to new and updated entries. Existing entries and the source recap stay as written.'));
         field('mode','Mode',select(labels,cfg.mode));
         field('intensity','Intensity',select({low:'Low',medium:'Medium',high:'High'},cfg.intensity));
         field('interval','Frequency',select({0:'Manual only',1:'Every reply',3:'Every 3 replies',5:'Every 5 replies'},cfg.interval));

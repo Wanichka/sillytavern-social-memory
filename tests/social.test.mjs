@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {empty,latestRecap,syncRecap,undoChanged,parseReply,commit,makeRow,extract} from '../core.js';
+import {memoryLanguages,empty,latestRecap,syncRecap,undoChanged,parseReply,commit,makeRow,extract} from '../core.js';
 import {prepare, injection,estimate} from '../context.js';
 import {fileKey,read,persist} from '../storage.js';
 import {identify,request} from '../service.js';
@@ -107,6 +107,50 @@ test('Director permits a quiet turn at every intensity without inventing a socia
         assert.deepEqual(d.records,before);
     }
 });
+test('memory language applies to every mode and recap review independently of source language',()=>{
+    const d=setup();
+    const before=structuredClone(d.recap);
+    for(const mode of ['observer','simulator','director']) {
+        for(const [code,name] of Object.entries(memoryLanguages)) {
+            Object.assign(d.settings,{mode,language:code});
+            for(const review of [false,true]) {
+                const b=prepare(chat,d,'Player',review);
+                const prompt=b.messages[0].content;
+                assert.ok(prompt.includes('memory descriptions in '+name+','));
+                assert.ok(prompt.includes('Keep JSON keys, IDs and enum values unchanged.'));
+                if(review) assert.match(prompt,/No simulation/);
+                if(code!=='en') assert.doesNotMatch(prompt,/descriptions in English/);
+            }
+        }
+    }
+    assert.deepEqual(d.recap,before);
+});
+test('older settings default to English and arbitrary language strings never enter the prompt',()=>{
+    const d=setup();
+    delete d.settings.language;
+    const prompt=()=>prepare(chat,d,'Player').messages[0].content;
+    assert.match(prompt(),/descriptions in English/);
+    const original=prompt();
+    for(const code of ['unsupported','constructor','__proto__',null]) {
+        d.settings.language=code;
+        assert.equal(prompt(),original);
+    }
+});
+test('switching languages keeps earlier entries and does not change the main roleplay language',()=>{
+    const d=setup();
+    const b=prepare(chat,d,'Player');
+    commit(d,b,[addition]);
+    const original=injection(d,'Mina');
+    d.settings.language='ru';
+    assert.equal(injection(d,'Mina'),original);
+    assert.match(original,/Keep the roleplay language unchanged/);
+    const next=prepare([...chat,{name:'Mina',mes:'A visitor arrived.'}],d,'Player');
+    const text='Она хочет вернуть книгу.';
+    const changes=parseReply(JSON.stringify({changes:[{...addition,op:'update',id:d.records[0].id,text}]}),next.allowed);
+    commit(d,next,changes);
+    assert.equal(d.records[0].text,text);
+    assert.ok(injection(d,'Mina').includes(text));
+});
 test('recap extraction does not advance chat cursor or simulate',()=>{
     const d=setup();
     d.settings.mode='director';
@@ -138,11 +182,14 @@ test('disk storage via Tavern, unicode, backup and conflicting writer',async()=>
         return files.has(url)?new Response(files.get(url)):new Response(null,{status:404});
     };
     const d=await read(key);
+    d.settings.language='ru';
     d.records.push(makeRow(addition,'id',''));
     await persist(key,d);
     const stale=await read(key);
     await persist(key,d);
     assert.equal((await read(key,true)).rev,1);
+    assert.equal((await read(key)).settings.language,'ru');
+    assert.equal((await read(fileKey({...c,chatId:'other'}))).settings.language,'en');
     assert.equal((await read(key)).records[0].text,addition.text);
     await assert.rejects(persist(key,stale));
 });
