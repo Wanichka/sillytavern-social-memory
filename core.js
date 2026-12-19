@@ -161,8 +161,15 @@ export function commit(db,batch,ops) {
 }
 
 export function addRelationships(db,batch,content,links) {
-    const ops=parseReply(content,new Set(),true);
-    const key=s=>s.toLowerCase().replace(/->/g,'→').replace(/\s+/g,'');
+    const ops=parseReply(content,new Set(),true).map(op=>{
+        if(op.directional===true) return op;
+        const names=op.people.split(/\s*(?:→|->|↔|⇄)\s*/);
+        return names.length===2?{...op,people:names.join(' ↔ ')}:op;
+    });
+    const key=s=>{
+        const text=(links?links.resolve(s):s).toLowerCase().replace(/->/g,'→').replace(/\s+/g,'');
+        return text.split(/[↔⇄]/).sort().join('↔');
+    };
     const seen=new Set(db.records.filter(r=>r.kind==='relationship').map(r=>key(r.people)));
     let count=0;
     for(const op of links?links.filter(ops,db.records):ops) {

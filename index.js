@@ -110,9 +110,9 @@ async function initialize(s,ctrl) {
     if(!batches.length) return show(s,!s.db.recap?'No valid recap sections found.':'No new recap entries.');
     if(!cfg.model) throw Error('Enter the model ID used by your proxy.');
     const n=batches.length;
-    if(!confirm(ru?'Разобрать связи из пересказа? Платных запросов до '+n+' к '+cfg.model+'. Существующие связи сохранятся.':
-        'Initialize relationships from the recap? Up to '+n+' billable requests to '+cfg.model+'. Existing relationships will be kept.')) return show(s,'Canceled');
-    let count=0;
+    if(!confirm(ru?'Разобрать связи из пересказа? Платных запросов до '+n+' к '+cfg.model+'. Пустой ответ пропустим до следующего запуска. Два подряд остановят разбор.':
+        'Initialize relationships from the recap? Up to '+n+' billable requests to '+cfg.model+'. Empty replies will be deferred. Two in a row stop the run.')) return show(s,'Canceled');
+    let count=0, deferred=0, consecutive=0;
     for(const [i,batch] of batches.entries()){
         if(!valid(s)||ctrl.signal.aborted) return;
         const rev=s.db.rev;
@@ -120,7 +120,14 @@ async function initialize(s,ctrl) {
         const timeout=setTimeout(()=>ctrl.abort(),90000);
         let result;
         try {result=await request(c,cfg,batch,ctrl.signal);}
+        catch(e){
+            if(ctrl.signal.aborted || !valid(s) || !/Candidate text empty|The model returned no text/i.test(e?.message)) throw e;
+            deferred++;
+            if(++consecutive>=2) break;
+            continue;
+        }
         finally {clearTimeout(timeout);}
+        consecutive=0;
         if(!valid(s)||ctrl.signal.aborted) return;
         const applied=await change(s,db=>{
             if(db.rev!==rev||ctrl.signal.aborted) return false;
@@ -131,7 +138,9 @@ async function initialize(s,ctrl) {
         });
         if(!applied) return show(s,'The chat changed during analysis. Result discarded.');
     }
-    show(s,(ru?'Добавлено связей: ':'Relationships added: ')+count);
+    const pending=s.db.recap.entries.filter(r=>!(s.db.initializedEntries??[]).includes(r.id)).length;
+    show(s,(ru?'Добавлено связей: ':'Relationships added: ')+count+(deferred?
+        (ru?' · Пустых ответов: ':' · Empty replies: ')+deferred+(ru?' · Осталось записей: ':' · Entries left: ')+pending:''));
 }
 async function run(importing=false,automatic=false) {
     const s=current;
@@ -180,7 +189,16 @@ async function action(kind,value) {
     if(kind==='settings') show(s,'Saving settings…');
     try {
         await change(s,db=>{
-            if(kind==='rename'){
+            if(kind==='mirrors'){
+                if(db.rev!==value.rev) throw Error('Another tab changed this file. Reload it to continue.');
+                for(const [keep,hide] of value.ids){
+                    const a=db.records.find(r=>r.id===keep), b=db.records.find(r=>r.id===hide);
+                    if(!a||!b||a.pinned||b.pinned) continue;
+                    a.people=a.people.replace(/→|->/,'↔');
+                    b.archived=true;
+                    a.stamp=b.stamp='manual-'+Date.now();
+                }
+            } else if(kind==='rename'){
                 if(db.rev!==value.rev) throw Error('Another tab changed this file. Reload it to continue.');
                 renameRecap(db.records,value.map);
             } else if(kind==='settings'){

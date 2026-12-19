@@ -253,7 +253,7 @@ test('initialize from all recap entries, keep prior ties and resume',async()=>{
     const batches=relationshipBatches(d,'Player');
     assert.equal(batches.length,3);
     assert.match(batches[0].messages[0].content,/Russian/);
-    const row={...addition,kind:'relationship',people:'A → B'};
+    const row={...addition,kind:'relationship',people:'A → B',directional:true};
     const reply=JSON.stringify({changes:[row,{...row,people:'B → A'}]});
     assert.equal(addRelationships(d,batches[0],reply),2);
     assert.equal(relationshipBatches(d,'Player').length,2);
@@ -328,4 +328,19 @@ test('recap roster and local spelling preview preserve ambiguous and edited name
     assert.equal(row.text,'Мина, Minaret');
     assert.equal(row.known,'Мина');
     assert.equal(rows[1].people,'Mina → Theo');
+});
+
+test('shared ties deduplicate across batches, distinct attitudes survive and review excludes pins',async()=>{
+    const {tracker,mirrorPairs}=await import('../tracker.js');
+    const {addRelationships}=await import('../core.js');
+    const d=setup(), links=tracker({name1:'Player'});
+    const row={...addition,kind:'relationship',people:'A → B'};
+    const reverse={...row,people:'B → A',text:'Reverse description'};
+    const add=(...changes)=>addRelationships(d,{used:[]},JSON.stringify({changes}),links);
+    assert.equal(add(row,reverse),1);
+    assert.equal(add({...reverse,people:'B ↔ A'}),0);
+    assert.equal(add({...row,directional:true},{...reverse,directional:true}),2);
+    assert.equal(mirrorPairs(d.records).length,1);
+    d.records.at(-1).pinned=true;
+    assert.equal(mirrorPairs(d.records).length,0);
 });

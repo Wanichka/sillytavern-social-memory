@@ -23,7 +23,10 @@ export function tracker(c={}) {
     const player=new Set([c.name1,'{{user}}','user','player'].filter(Boolean).map(norm));
     const pair=s=>s.split(/\s*(?:→|->|↔|⇄|—|,|;|\||\/)\s*/).map(canonical);
     const isPlayer=r=>r.kind==='relationship' && pair(r.people).some(n=>player.has(norm(n)));
-    const key=s=>norm(resolve(s)).replace(/->/g,'→').replace(/\s+/g,'');
+    const key=s=>{
+        const parts=pair(resolve(s)).map(norm);
+        return /[↔⇄]/.test(s)?parts.sort().join('↔'):parts.join('→');
+    };
     function filter(ops,records=[]) {
         const seen=new Set(records.filter(r=>r.kind==='relationship').map(r=>key(r.people)));
         return ops.flatMap(op=>{
@@ -101,4 +104,18 @@ export function renameRecap(records,map) {
         if(before!==r.people) count++;
     }
     return count;
+}
+
+export function mirrorPairs(records){
+    const pairs=[],seen=new Map();
+    for(const r of records){
+        if(r.kind!=='relationship'||r.origin!=='recap'||r.archived||r.pinned) continue;
+        const names=r.people.split(/\s*(?:→|->)\s*/).map(norm);
+        if(names.length!==2||names[0]===names[1]) continue;
+        const [a,b]=names;
+        const other=seen.get(b+'→'+a);
+        if(other){pairs.push([other,r]);seen.delete(b+'→'+a);}
+        else seen.set(a+'→'+b,r);
+    }
+    return pairs;
 }

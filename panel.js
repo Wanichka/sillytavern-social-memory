@@ -1,4 +1,4 @@
-import {tracker,nameSuggestions} from './tracker.js';
+import {tracker,nameSuggestions,mirrorPairs} from './tracker.js';
 import {makeRow,types,sections,memoryLanguage} from './core.js';
 import {estimate} from './context.js';
 import {interfaceLanguage, saveInterfaceLanguage, languageNames, translate, statusText} from './i18n.js';
@@ -115,6 +115,17 @@ export function panel(handlers) {
                 t('Review batch sends one batch to the model. Local parsing is free.')));
         } else if(tab==='Memory') {
             actions.append(run,add);
+            if(!busy && (!cfg.spoilers || reveal)){
+                const pairs=mirrorPairs(db.records);
+                if(pairs.length) body.append(button('Review mirrors',()=>{
+                    const ids=[];
+                    for(const [a,b] of pairs){
+                        const describe=r=>r.people+'\n'+r.text+'\n'+t('Known by')+': '+(r.known||t('unknown'));
+                        if(confirm(t('Mark the first as shared (↔) and archive the second? Cancel skips this pair.')+'\n\n'+describe(a)+'\n\n'+describe(b))) ids.push([a.id,b.id]);
+                    }
+                    if(ids.length) act('mirrors',{ids,rev:db.rev});
+                }));
+            }
             if(!cfg.model) body.append(hint);
             else run.title=hint.textContent;
         }

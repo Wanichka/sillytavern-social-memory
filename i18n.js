@@ -75,6 +75,8 @@ const ru={
     'File operation timed out. Reload the file and verify settings.':'Таверна не ответила вовремя. Перечитай файл и проверь настройки.',
     'Match names':'Сверить имена',
     'Replace names in recap records? Check spelling and case.':'Заменить имена в записях из пересказа? Проверь совпадения. В описаниях может понадобиться поправить падежи.',
+    'Review mirrors':'Проверить дубли',
+    'Mark the first as shared (↔) and archive the second? Cancel skips this pair.':'Сделать первую запись общей (↔) и отправить вторую в архив? «Отмена» пропустит эту пару.',
     'Incomplete entry.':'Неполная запись.',
 };
 export function translate(language,text) {
