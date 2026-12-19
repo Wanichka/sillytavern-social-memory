@@ -73,6 +73,8 @@ const ru={
     'Saving settings…':'Сохраняю настройки…',
     'Preparing initialization…':'Подготовка к инициализации…',
     'File operation timed out. Reload the file and verify settings.':'Таверна не ответила вовремя. Перечитай файл и проверь настройки.',
+    'Match names':'Сверить имена',
+    'Replace names in recap records? Check spelling and case.':'Заменить имена в записях из пересказа? Проверь совпадения. В описаниях может понадобиться поправить падежи.',
     'Incomplete entry.':'Неполная запись.',
 };
 export function translate(language,text) {

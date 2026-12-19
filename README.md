@@ -1,8 +1,10 @@
 # Social Memory for SillyTavern
 
+For Russian memory, use **Recap → Match names** to preview local spelling matches against Relationship Memory. Confirm only if the proposed matches are correct. This changes names in recap-derived records, including descriptions, without editing the source recap or calling a model. Check grammatical case afterward. Manually edited records are skipped. The button appears when suggestions exist and spoilers are visible. Initialization and recap review include a budget-limited list of tracker names and aliases in the model request.
+
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.8** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.9** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 

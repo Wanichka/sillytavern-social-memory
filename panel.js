@@ -1,3 +1,4 @@
+import {tracker,nameSuggestions} from './tracker.js';
 import {makeRow,types,sections,memoryLanguage} from './core.js';
 import {estimate} from './context.js';
 import {interfaceLanguage, saveInterfaceLanguage, languageNames, translate, statusText} from './i18n.js';
@@ -100,6 +101,14 @@ export function panel(handlers) {
                 button('Load file',()=>pick(data=>act('recap',data))),
                 button('Use chat',()=>act('auto')));
             if(!busy && db.recap) body.append(button('Initialize relationships',()=>handlers.run('init'),'primary'));
+            if(!busy && cfg.language==='ru' && (!cfg.spoilers || reveal)){
+                const map=nameSuggestions(db.records,tracker(c));
+                if(map.size) body.append(button('Match names',()=>{
+                    const preview=[...map].map(([a,b])=>a+' → '+b).join('\n');
+                    if(confirm(t('Replace names in recap records? Check spelling and case.')+'\n\n'+preview))
+                        act('rename',{map,rev:db.rev});
+                }));
+            }
             const source=db.manualRecap?t('Imported file'):db.recap?t('Chat message #')+db.recap.at:t('No recap found');
             body.append(el('small',{},source+' · '+t('Entries')+': '+(db.recap?.entries.length??0)+
                 ' · '+t('Pending review')+': '+db.pending.length+'. '+

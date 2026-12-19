@@ -54,5 +54,51 @@ export function tracker(c={}) {
             return ref;
         });
     }
-    return {resolve,isPlayer,filter,relevant};
+    const roster=people.map(({name,aliases})=>[name,...aliases.filter(a=>canonical(a)===name)]);
+    return {resolve,isPlayer,filter,relevant,roster};
+}
+
+// Approximate spellings are suggestions only. Never apply without user review.
+const latin='a b v g d e e zh z i y k l m n o p r s t u f h ts ch sh shch _ y _ e yu ya'.split(' ');
+const letters=Object.fromEntries([...'абвгдеёжзийклмнопрстуфхцчшщъыьэюя'].map((ch,i)=>[ch,latin[i]]));
+function sound(name) {
+    return norm(name).replace(/[а-яё]/g,ch=>letters[ch]).replace(/[_ьъ'’.-]/g,'')
+        .replace(/\bjea/g,'zha').replace(/dzh|j/g,'dzh').replace(/th/g,'t')
+        .replace(/aw\b/g,'o').replace(/engui/g,'ingvi').replace(/gui/g,'gvi').replace(/w/g,'v')
+        .replace(/c(?![hei])/g,'k').replace(/kh/g,'h');
+}
+export function nameSuggestions(records,links) {
+    const index=new Map(), result=new Map();
+    for(const [name,...aliases] of links.roster) {
+        if(!/[а-яё]/i.test(name)) continue;
+        for(const candidate of [name,...aliases]){
+            const k=sound(candidate);
+            if(!index.has(k)) index.set(k,new Set());
+            index.get(k).add(name);
+        }
+    }
+    for(const r of records) {
+        if(r.origin!=='recap'||r.stamp?.startsWith('manual-')) continue;
+        for(const value of r.people.split(/\s*(?:→|->|↔|⇄|—|,|;|\||\/)\s*/)){
+            const from=value.trim();
+            if(!/^[a-z][a-z .’'-]*$/i.test(from)) continue;
+            const options=index.get(sound(from));
+            if(options?.size===1 && !links.roster.some(([n])=>norm(n)===norm(from)))
+                result.set(from,[...options][0]);
+        }
+    }
+    return result;
+}
+export function renameRecap(records,map) {
+    if(!map.size) return 0;
+    const keys=new Map([...map].map(([k,v])=>[norm(k),v]));
+    const re=new RegExp('(?<![\\p{L}\\p{N}_])(?:'+[...keys.keys()].sort((a,b)=>b.length-a.length).map(escape).join('|')+')(?![\\p{L}\\p{N}_])','giu');
+    let count=0;
+    for(const r of records){
+        if(r.origin!=='recap'||r.stamp?.startsWith('manual-')) continue;
+        const before=r.people;
+        for(const k of ['people','known','text']) if(r[k]) r[k]=r[k].replace(re,m=>keys.get(norm(m))??m);
+        if(before!==r.people) count++;
+    }
+    return count;
 }

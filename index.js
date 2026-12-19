@@ -1,4 +1,4 @@
-import {tracker} from './tracker.js';
+import {tracker,renameRecap} from './tracker.js';
 import {interfaceLanguage} from './i18n.js';
 import { addRelationships, latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
 import { relationshipBatches, queue, prepare, injection, recent } from './context.js';
@@ -106,7 +106,7 @@ function schedule(automatic=false){
 async function initialize(s,ctrl) {
     const c=context(), cfg=s.db.settings;
     const ru=interfaceLanguage(c)==='ru';
-    const batches=relationshipBatches(s.db,c.name1);
+    const batches=relationshipBatches(s.db,c.name1,tracker(c));
     if(!batches.length) return show(s,!s.db.recap?'No valid recap sections found.':'No new recap entries.');
     if(!cfg.model) throw Error('Enter the model ID used by your proxy.');
     const n=batches.length;
@@ -180,7 +180,10 @@ async function action(kind,value) {
     if(kind==='settings') show(s,'Saving settings…');
     try {
         await change(s,db=>{
-            if(kind==='settings'){
+            if(kind==='rename'){
+                if(db.rev!==value.rev) throw Error('Another tab changed this file. Reload it to continue.');
+                renameRecap(db.records,value.map);
+            } else if(kind==='settings'){
                 const cfg={...defaults,...value};
                 if(!cfg.model && cfg.enabled) throw Error('Enter the model ID used by your proxy.');
                 try {cfg.connection=cfg.model?identify(context(),cfg.profile):'';}

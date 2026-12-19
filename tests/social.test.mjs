@@ -311,3 +311,21 @@ test('stalled primary upload can be aborted and retried after reloading',async t
     await persist(key,next);
     assert.equal((await read(key)).settings.output,9000);
 });
+
+test('recap roster and local spelling preview preserve ambiguous and edited names',async()=>{
+    const {tracker,nameSuggestions,renameRecap}=await import('../tracker.js');
+    const links=tracker({chatMetadata:{rm_tracker_memory:{Мина:{aliases:['Мина Рэй']},Тео:{},Тэо:{}}}});
+    const d=setup();
+    d.settings.language='ru';
+    const {relationshipBatches}=await import('../context.js');
+    const messages=relationshipBatches(d,'Player',links)[0].messages;
+    assert.deepEqual(JSON.parse(messages[1].content).roster[0],['Мина','Мина Рэй']);
+    const row={people:'Mina → Theo',known:'Mina',text:'Mina, Minaret',origin:'recap'};
+    const rows=[row,{...row,stamp:'manual-5'}];
+    const map=nameSuggestions(rows,links);
+    assert.deepEqual([...map],[['Mina','Мина']]);
+    assert.equal(renameRecap(rows,map),1);
+    assert.equal(row.text,'Мина, Minaret');
+    assert.equal(row.known,'Мина');
+    assert.equal(rows[1].people,'Mina → Theo');
+});
