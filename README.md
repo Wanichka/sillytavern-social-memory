@@ -1,10 +1,16 @@
 # Social Memory for SillyTavern
 
+### Optional Neon thinking control
+
+For `gemini-4-neon` on Google AI Studio, choose **Low effort** (default), **1024 tokens** (experimental budget), or **Provider default** (no override). The proxy may reject or ignore a setting. Other model IDs are unaffected. For OpenAI-compatible custom endpoints only low reasoning effort is requested.
+
+SillyTavern builds that only recognize Gemini 2.5/3 for thinking need a local server change. On Windows, run **Neon-Patch.bat** from the installed extension, choose **I**, and restart SillyTavern. Alternatively run `node neon-server.cjs install`. This modifies only the Google request builder in `src/endpoints/backends/chat-completions.js` for explicitly marked Neon calls. Check the server request log for `generationConfig.thinkingConfig`. Before updating SillyTavern, undo with **U** or `node neon-server.cjs undo`. Reapply if still needed after the update.
+
 For Russian memory, use **Recap → Match names** to preview local spelling matches against Relationship Memory. Confirm only if the proposed matches are correct. This changes names in recap-derived records, including descriptions, without editing the source recap or calling a model. Check grammatical case afterward. Manually edited records are skipped. The button appears when suggestions exist and spoilers are visible. Initialization and recap review include a budget-limited list of tracker names and aliases in the model request.
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.10** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.11** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 

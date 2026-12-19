@@ -19,6 +19,11 @@ export async function request(c,cfg,batch,signal,resize) {
     if(!cfg.model.trim() || cfg.connection!==identify(c,cfg.profile)) throw Error('Check the model ID and save the connection settings.');
     let messages=batch.messages;
     const overrides={model:cfg.model.trim(),temperature:batch.origin==='recap'||cfg.mode==='observer'?0.1:0.55};
+    if(overrides.model==='gemini-4-neon' && (cfg.neonThinking??'low')!=='auto'){
+        overrides.reasoning_effort='low';
+        if(cfg.profile || c.chatCompletionSettings?.chat_completion_source==='makersuite')
+            overrides.social_memory_neon=cfg.neonThinking==='1024'?'1024':'low';
+    }
     let prompt=messages.map(m=>m.content).join('\n');
     let counted=await c.getTokenCountAsync?.(prompt).catch(()=>0);
     if(counted>cfg.input && resize && !signal.aborted){

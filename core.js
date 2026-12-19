@@ -18,7 +18,7 @@ export function memoryLanguage(code) {
     return Object.hasOwn(memoryLanguages,code) ? code : 'en';
 }
 export const defaults = {
-    enabled: false, profile: '', model: '', language: 'en', mode: 'simulator', intensity: 'medium',
+    enabled: false, profile: '', model: '', language: 'en', mode: 'simulator', intensity: 'medium', neonThinking:'low',
     interval: 3, input: 4000, output: 500, injection: 450, spoilers: false, connection: '',
 };
 

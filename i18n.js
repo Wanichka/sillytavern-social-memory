@@ -77,6 +77,8 @@ const ru={
     'Replace names in recap records? Check spelling and case.':'Заменить имена в записях из пересказа? Проверь совпадения. В описаниях может понадобиться поправить падежи.',
     'Review mirrors':'Проверить дубли',
     'Mark the first as shared (↔) and archive the second? Cancel skips this pair.':'Сделать первую запись общей (↔) и отправить вторую в архив? «Отмена» пропустит эту пару.',
+    'Neon thinking':'Размышления Neon', 'Low effort':'Низкий уровень', '1024 tokens':'1024 токена', 'Provider default':'По умолчанию у провайдера',
+    'Google AI Studio may require the optional Neon server patch. Budget support depends on your proxy.':'Для Google AI Studio может понадобиться серверный патч Neon. Поддержка лимита зависит от прокси.',
     'Incomplete entry.':'Неполная запись.',
 };
 export function translate(language,text) {

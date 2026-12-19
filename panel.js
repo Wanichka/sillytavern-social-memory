@@ -225,6 +225,8 @@ export function panel(handlers) {
         field('interval','Frequency',select({0:'Manual only',1:'Every reply',3:'Every 3 replies',5:'Every 5 replies'},cfg.interval));
         field('input','Input budget (tokens)',num('input',2000,24000));
         field('output','Max output (tokens)',num('output',150,10000));
+        field('neonThinking','Neon thinking',select({low:'Low effort','1024':'1024 tokens',auto:'Provider default'},cfg.neonThinking??'low'));
+        body.append(el('small',{},t('Google AI Studio may require the optional Neon server patch. Budget support depends on your proxy.')));
         field('injection','Main prompt budget (tokens)',num('injection',0,3000));
         field('spoilers','Hide spoilers by default',el('input',{type:'checkbox',checked:cfg.spoilers}));
         body.append(el('small',{},t('Analysis sends selected chat excerpts, thoughts and facts to the chosen model. Charges may apply. SillyTavern saves this chat’s memory on its server.')));

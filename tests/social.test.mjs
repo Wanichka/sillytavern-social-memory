@@ -1,5 +1,37 @@
 import {interfaceLanguage,saveInterfaceLanguage,languageNames,translate,statusText} from '../i18n.js';
 import test from 'node:test';
+import {patch} from '../neon-server.cjs';
+
+test('Neon compatibility is reversible and only affects marked Google calls',async()=>{
+    const source = [
+        'const model = String(request.body.model);',
+        'if (useVertexAi) {}',
+        '    const body = getGeminiBody();',
+        'return body.generationConfig.thinkingConfig;',
+    ].join('\r\n');
+    const installed=patch(source);
+    assert.equal(patch(installed),installed);
+    assert.equal(patch(installed,true),source);
+    assert.throws(()=>patch('unrecognized'));
+    const build=new Function('request','useVertexAi','getGeminiBody',installed);
+    const run=(body,vertex=false)=>build({body},vertex,()=>({generationConfig:{}}));
+    const c={mainApi:'openai',chatCompletionSettings:{chat_completion_source:'makersuite',reverse_proxy:'https://example.invalid',reasoning_effort:'high'}};
+    let payload;
+    c.ChatCompletionService={sendRequest:async data=>{payload=data;return {content:'{"changes":[]}'}}};
+    const model='gemini-4-neon';
+    const send=async(neonThinking,id=model)=>{
+        await request(c,{model:id,connection:identify(c,''),output:10000,input:4000,neonThinking},{messages:[]},new AbortController().signal);
+        return run(payload);
+    };
+    assert.deepEqual(await send(undefined),{thinkingLevel:'low'});
+    assert.deepEqual(await send('1024'),{thinkingBudget:1024});
+    assert.equal(run(payload,true),undefined);
+    assert.equal(run({model}),undefined);
+    assert.equal(await send('auto'),undefined);
+    assert.equal(await send('low','gemini-4-carbon'),undefined);
+    assert.equal(payload.reasoning_effort,undefined);
+    assert.equal(c.chatCompletionSettings.reasoning_effort,'high');
+});
 import assert from 'node:assert/strict';
 import {memoryLanguages,empty,latestRecap,syncRecap,undoChanged,parseReply,commit,makeRow,extract} from '../core.js';
 import {prepare, injection,estimate} from '../context.js';
