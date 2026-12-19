@@ -376,3 +376,28 @@ test('shared ties deduplicate across batches, distinct attitudes survive and rev
     d.records.at(-1).pinned=true;
     assert.equal(mirrorPairs(d.records).length,0);
 });
+
+test('shared preferences seed once, isolate data and never enable another chat',async()=>{
+    const {openSettings,rememberSettings,sharedSettings}=await import('../preferences.js');
+    let writes=0;
+    const c={extensionSettings:{waniSocialMemory:{uiLanguage:'ru'}},saveSettingsDebounced(){writes++;}};
+    const first=empty(),next=empty(),other=empty();
+    Object.assign(first.settings,{model:'side',profile:'id',language:'ru',enabled:true,output:10000,neonThinking:'1024',connection:'fingerprint',password:'fake'});
+    first.records.push({text:'private'});
+    other.settings.model='custom';
+    openSettings(c,first);
+    openSettings(c,other);
+    openSettings(c,next);
+    assert.equal(writes,1);
+    assert.equal(other.settings.model,'custom');
+    assert.equal(next.settings.enabled,false);
+    assert.equal(next.records.length,0);
+    for(const k of ['model','profile','language','output','neonThinking','connection']) assert.equal(next.settings[k],first.settings[k]);
+    assert.equal('password' in sharedSettings(c),false);
+    assert.equal(c.extensionSettings.waniSocialMemory.uiLanguage,'ru');
+    next.settings.output=5000;
+    assert.equal(sharedSettings(c).output,10000);
+    rememberSettings(c,next.settings);
+    assert.equal(sharedSettings(c).output,5000);
+    assert.equal(first.settings.output,10000);
+});

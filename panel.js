@@ -1,3 +1,4 @@
+import {sharedSettings} from './preferences.js';
 import {tracker,nameSuggestions,mirrorPairs} from './tracker.js';
 import {makeRow,types,sections,memoryLanguage} from './core.js';
 import {estimate} from './context.js';
@@ -205,6 +206,13 @@ export function panel(handlers) {
         if(cfg.profile && !prof[cfg.profile]) prof[cfg.profile]=t('Profile unavailable');
         const fields={};
         body.append(languagePicker(fields));
+        const prefs=sharedSettings(c);
+        if(prefs) body.append(button('Load shared settings',()=>{
+            editor=false;
+            draw({...prefs,enabled:fields.enabled.checked});
+            editor=true;
+        }));
+        body.append(el('small',{},t('Saving a model updates defaults for new chats. Enabling memory applies only to this chat.')));
         const field=(k,title,input)=>{
             if(draft && Object.hasOwn(draft,k)){
                 if(input.type==='checkbox') input.checked=draft[k];

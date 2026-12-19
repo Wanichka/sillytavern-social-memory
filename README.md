@@ -1,5 +1,9 @@
 # Social Memory for SillyTavern
 
+### Settings across chats
+
+The first configured chat opened after upgrading seeds the shared defaults. Saving settings with a model ID updates them for future chats. Chats without a model inherit these values, with automatic analysis disabled. Existing configurations stay independent. Use **Load shared settings** to preview the latest defaults in another chat, then save to apply. The enable switch stays local. SillyTavern stores preferences in user settings. No API keys, chat records, recap text or progress are copied.
+
 ### Optional Neon thinking control
 
 For `gemini-4-neon` on Google AI Studio, choose **Low effort** (default), **1024 tokens** (experimental budget), or **Provider default** (no override). The proxy may reject or ignore a setting. Other model IDs are unaffected. For OpenAI-compatible custom endpoints only low reasoning effort is requested.
@@ -10,7 +14,7 @@ For Russian memory, use **Recap → Match names** to preview local spelling matc
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.11** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.12** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 

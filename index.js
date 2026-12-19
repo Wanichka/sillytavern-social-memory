@@ -1,3 +1,4 @@
+import {openSettings,rememberSettings} from './preferences.js';
 import {tracker,renameRecap} from './tracker.js';
 import {interfaceLanguage} from './i18n.js';
 import { addRelationships, latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
@@ -56,7 +57,9 @@ async function reset(){
         await saving;
         if(!valid(s)) return;
         s.db=await read(s.key);
-        if(valid(s)) await reconcile(s,true);
+        if(!valid(s)) return;
+        openSettings(context(),s.db);
+        await reconcile(s,true);
     } catch(e) {s.error=true;report(s,e);}
 }
 async function reconcile(s,opening=false) {
@@ -188,7 +191,7 @@ async function action(kind,value) {
     active?.abort();
     if(kind==='settings') show(s,'Saving settings…');
     try {
-        await change(s,db=>{
+        const saved=await change(s,db=>{
             if(kind==='mirrors'){
                 if(db.rev!==value.rev) throw Error('Another tab changed this file. Reload it to continue.');
                 for(const [keep,hide] of value.ids){
@@ -231,6 +234,8 @@ async function action(kind,value) {
                 }
             }
         });
+        if(!saved || !valid(s)) return;
+        if(kind==='settings') rememberSettings(context(),s.db.settings);
         show(s,'Saved to disk');
     }catch(e){report(s,e);}
 }

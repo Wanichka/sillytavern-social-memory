@@ -13,6 +13,8 @@ export function saveInterfaceLanguage(c,language) {
     c.saveSettingsDebounced();
 }
 const ru={
+    'Load shared settings':'Подставить общие настройки',
+    'Saving a model updates defaults for new chats. Enabling memory applies only to this chat.':'При сохранении настроек с ID модели они станут общими для новых чатов. Память включается отдельно в каждом чате.',
     'Initialize relationships':'Инициализировать отношения',
     'Memory':'Память', 'Recap':'Пересказ', 'Archive':'Архив', 'Settings':'Настройки',
     'Observer':'Наблюдатель', 'Simulator':'Симулятор', 'Director':'Режиссёр',
