@@ -434,3 +434,48 @@ test('backlog, retries, reloads and duplicate events respect the selected cadenc
         assert.equal(cadence(history,reopened).due,false);
     }
 });
+
+test('Director keeps subjective motives private and player relationships in the tracker',async()=>{
+    const {tracker}=await import('../tracker.js');
+    const d=setup(), links=tracker({name1:'Player'});
+    d.settings.mode='director';
+    const b=prepare(chat,d,'Player');
+    const ops=links.filter([{...addition,kind:'relationship',people:'Mina → Player'},
+        {...addition,kind:'motive',known:'Sol',text:'Envies Player privately'}],d.records);
+    assert.equal(commit(d,b,ops),1);
+    assert.equal(d.records[0].known,'Mina');
+    assert.match(injection(d,'Mina',links),/Envies Player privately/);
+});
+test('Director proposes canon or original NPCs without establishing an encounter',()=>{
+    const d=setup();
+    d.settings.mode='director';
+    const b=prepare(chat,d,'Player');
+    assert.match(b.messages[0].content,/canon characters adapted to the current setting or AU and original NPCs/);
+    const idea={...addition,kind:'candidate',people:'Sol',text:'Possible visiting student'};
+    commit(d,b,parseReply(JSON.stringify({changes:[idea]}),b.allowed));
+    const prompt=injection(d,'Sol');
+    assert.match(prompt,/candidate is optional/);
+    assert.match(prompt,/Possible visiting student/);
+    assert.equal(d.records[0].known,'');
+    assert.ok(estimate(prompt)<=450);
+    const next=[...chat,{name:'Mina',mes:'Sol arrives as a visiting student.'}];
+    const batch=prepare(next,d,'Player');
+    const id=d.records[0].id;
+    const update={...idea,id,op:'update',kind:'character',text:'Visiting student'};
+    commit(d,batch,parseReply(JSON.stringify({changes:[update]}),batch.allowed));
+    assert.equal(d.records.length,1);
+    assert.equal(d.records[0].kind,'character');
+    assert.equal(d.records[0].id,id);
+});
+test('Other modes and recap imports cannot access or add Director proposals and motives',()=>{
+    for(const mode of ['director','observer','simulator']){
+        const d=setup();
+        d.settings.mode=mode;
+        const ops=['candidate','motive'].map(kind=>({...addition,kind,text:'Director only'}));
+        d.records=ops.map(op=>makeRow(op,op.kind,''));
+        if(mode!=='director') assert.equal(injection(d,'Mina'),'');
+        const b=prepare(chat,d,'Player',mode==='director');
+        assert.doesNotMatch(JSON.stringify(b.messages),/Director only/);
+        assert.equal(commit(d,b,ops.map(op=>({...op,text:'Another idea'}))),0);
+    }
+});

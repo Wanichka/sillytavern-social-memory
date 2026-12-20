@@ -4,14 +4,16 @@ export const sections = {
     visited_locations: 'Locations', secrets: 'Secrets', current_relationships: 'Relationships',
     planned_events: 'Plans', active_quests: 'Active quests',
 };
+export const directorTypes = {motive: 'Private motive', candidate: 'Potential NPC'};
 export const types = {
+    ...directorTypes,
     character: 'Character', relationship: 'Relationship', intention: 'Intention',
     event: 'Event', secret: 'Secret',
 };
 export const modes = {
     observer: 'Record only explicit facts from the evidence. No simulation.',
     simulator: 'Also develop existing relationships or intentions offscreen if supported. Do not start unrelated subplots.',
-    director: 'Established NPCs may form new ties and pursue plans based on their motives, history and circumstances. Friendship, cooperation, attraction, rivalry and intrigue are all optional. Never force drama.',
+    director: 'NPCs may independently form or revise ties, pursue goals offscreen, initiate contact, clash or reconcile. Feelings may be spontaneous, mixed, biased or one-sided. No prior conflict or wrongdoing is required. Friendship, cooperation, attraction, rivalry and intrigue are all optional. Never force drama.',
 };
 export const memoryLanguages = {en:'English', ru:'Russian'};
 export function memoryLanguage(code) {
@@ -113,7 +115,7 @@ export function undoChanged(db, chat) {
     return true;
 }
 export function makeRow(item,id,date,origin='manual') {
-    const row={id,kind:item.kind, people:clean(item.people,180),known:clean(item.known,180),
+    const row={id,kind:item.kind, people:clean(item.people,180),known:clean(item.kind==='motive'?item.people:item.kind==='candidate'?'':item.known,180),
         text:clean(item.text,520),date:clean(date,42),origin,pinned:false,archived:false};
     if (!Object.hasOwn(types,row.kind) || !row.people || !row.text) throw Error('Check the entry type, participants and description.');
     row.stamp=hash(JSON.stringify(row));
@@ -143,6 +145,7 @@ export function commit(db,batch,ops) {
     for (const op of ops) {
         const i=op.op==='add' ? -1 : db.records.findIndex(r=>r.id===op.id);
         const before=db.records[i];
+        if (batch.origin!=='director' && (Object.hasOwn(directorTypes,op.kind) || Object.hasOwn(directorTypes,before?.kind))) continue;
         if (before?.pinned || before?.archived || (op.op!=='add' && !before)) continue;
         const id=before?.id || 's'+hash(JSON.stringify([batch.refs,op.kind,op.people,op.text]));
         const row=op.op==='archive' ? {...before,archived:true,stamp:hash(before.stamp+'archive')}

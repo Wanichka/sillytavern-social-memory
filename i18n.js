@@ -31,6 +31,7 @@ const ru={
     'Characters':'Персонажи', 'Mentions':'Упоминания', 'Timeline':'Хронология', 'Locations':'Места',
     'Secrets':'Секреты', 'Relationships':'Отношения', 'Plans':'Планы', 'Active quests':'Текущие задачи',
     'Character':'Персонаж', 'Relationship':'Отношения', 'Intention':'Намерение', 'Event':'Событие', 'Secret':'Секрет',
+    'Private motive':'Личный мотив', 'Potential NPC':'Возможный NPC',
     'Edit':'Изменить', 'Unpin':'Открепить', 'Pin':'Закрепить', 'Restore':'Вернуть', 'Archive entry':'В архив',
     'Delete':'Удалить', 'Delete this entry?':'Удалить эту запись?', 'From → To':'Кто → к кому',
     'Type':'Тип', 'Participants':'Участники', 'Description':'Описание', 'Story date':'Игровая дата',
