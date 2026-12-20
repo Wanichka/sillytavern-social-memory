@@ -401,3 +401,36 @@ test('shared preferences seed once, isolate data and never enable another chat',
     assert.equal(sharedSettings(c).output,5000);
     assert.equal(first.settings.output,10000);
 });
+
+test('backlog, retries, reloads and duplicate events respect the selected cadence',async()=>{
+    const {cadence}=await import('../context.js');
+    for(const interval of [1,3,5]){
+        const db=setup(), history=[chat[0]];
+        db.settings.interval=interval;
+        const reply=()=>history.push({name:'NPC',mes:'Turn '+history.length});
+        for(let i=0;i<11;i++) reply();
+        assert.equal(cadence(history,db).due,true);
+        const first=prepare(history,db,'Player');
+        db.attemptThrough=cadence(history,db).tail;
+        const reopened=JSON.parse(JSON.stringify(db));
+        assert.equal(cadence(history,reopened).due,false);
+        assert.equal(cadence(history,reopened).count,11);
+        assert.equal(reopened.last,0);
+        history.push({is_user:true,mes:'Hello'},{is_system:true,mes:'note'},{mes:'OOC: test'});
+        for(let i=0;i<interval;i++){
+            assert.equal(cadence(history,reopened).due,false);
+            reply();
+        }
+        assert.equal(cadence(history,reopened).due,true);
+        const retry=prepare(history,reopened,'Player');
+        assert.equal(retry.end,first.end);
+        reopened.attemptThrough=cadence(history,reopened).tail;
+        commit(reopened,retry,[]);
+        assert.equal(cadence(history,reopened).count,11);
+        assert.equal(cadence(history,reopened).due,false);
+        assert.ok(prepare(history,reopened,'Player').end>retry.end);
+        reopened.settings.interval=0;
+        reply();
+        assert.equal(cadence(history,reopened).due,false);
+    }
+});

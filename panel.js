@@ -91,7 +91,7 @@ export function panel(handlers) {
         }
         const cfg=db.settings;
         const badge=(cfg.enabled?'● ':'○ ')+t(cfg.enabled?labels[cfg.mode]:'Off');
-        if(tab==='Memory') meter.textContent=badge+' · '+t('New replies')+': '+(s.count??0)+' · '+t('Prompt')+' ≈ '+estimate(s.prompt||'')+' '+t('tokens');
+        if(tab==='Memory') meter.textContent=badge+' · '+t('Pending')+': '+(s.count??0)+(cfg.enabled && cfg.interval>0?' · '+t('Auto')+' '+Math.min(s.fresh??0,cfg.interval)+'/'+cfg.interval:'')+' · '+t('Prompt')+' ≈ '+estimate(s.prompt||'')+' '+t('tokens');
         const run=button(busy?'Stop':'Update',()=>busy?handlers.stop():handlers.run(false),'primary');
         const add=button('+ Add entry',()=>edit());
         const hint=el('small',{},t(!cfg.model?'Set a model ID in Settings to analyze replies. You can already browse the recap.':'Update sends one request using the selected connection.'));

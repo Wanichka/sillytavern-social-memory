@@ -19,7 +19,7 @@ const ru={
     'Memory':'Память', 'Recap':'Пересказ', 'Archive':'Архив', 'Settings':'Настройки',
     'Observer':'Наблюдатель', 'Simulator':'Симулятор', 'Director':'Режиссёр',
     'Off':'Выключено', 'Stop':'Остановить', 'Update':'Обновить', '+ Add entry':'+ Запись',
-    'New replies':'Новых ответов', 'Prompt':'В контекст', 'tokens':'ток.',
+    'Pending':'В очереди', 'Auto':'Авто', 'Prompt':'В контекст', 'tokens':'ток.',
     'Set a model ID in Settings to analyze replies. You can already browse the recap.':'Для анализа ответов укажи ID модели в настройках. Пересказ уже можно читать.',
     'Update sends one request using the selected connection.':'Кнопка «Обновить» отправит один запрос через выбранное подключение.',
     'Review batch':'Разобрать часть', 'Load file':'Из файла', 'Use chat':'Из чата',

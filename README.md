@@ -14,7 +14,7 @@ For Russian memory, use **Recap → Match names** to preview local spelling matc
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.12** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.13** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -101,3 +101,7 @@ Use **Settings → Export JSON** before deleting history, renaming a chat or mov
 Run `node --test tests/social.test.mjs` with Node.js 24. Tests use fictional data and simulated model and storage requests.
 
 Shared recap facts use one ↔ record. Independently supported attitudes can use separate → records. Memory → Review mirrors lets you archive redundant reverse rows after comparing them individually. Pinned rows are excluded. Initialization defers empty model responses until the next manual run and stops after two consecutive empty responses. No automatic retries are added.
+
+### Update frequency
+
+**Pending** counts all eligible replies waiting for analysis. **Auto** counts new replies since the last attempt. Each automatic request waits for the configured number of new replies, even after an empty response, cancellation or invalid output. Failures leave the oldest batch pending. **Update** processes one pending batch immediately and restarts the interval. Use it to catch up manually. When upgrading with an already full queue, the automatic counter starts at zero. No pending replies are discarded.

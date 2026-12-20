@@ -35,6 +35,17 @@ export function queue(chat,start) {
     }
     return rows;
 }
+// The last processed turn and the last trigger are independent. A failed
+// request consumes its interval but leaves the entire batch available.
+export function cadence(chat,db) {
+    const replies=queue(chat,db.last).filter(r=>r.bot);
+    const through=Number.isInteger(db.attemptThrough)?db.attemptThrough:db.last;
+    const fresh=replies.filter(r=>r.i>through).length;
+    const interval=db.settings.interval;
+    return {count:replies.length, fresh, tail:replies.at(-1)?.i??db.last,
+        due:!!db.settings.enabled && interval>0 && fresh>=interval};
+}
+
 function instruction(settings,importing) {
     const language=memoryLanguages[memoryLanguage(settings.language)];
     const mode=importing?'Extract ONLY established facts from recap evidence. Keep historical events in the past. No simulation.':modes[settings.mode];

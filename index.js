@@ -2,7 +2,7 @@ import {openSettings,rememberSettings} from './preferences.js';
 import {tracker,renameRecap} from './tracker.js';
 import {interfaceLanguage} from './i18n.js';
 import { addRelationships, latestRecap, syncRecap, undoChanged, parseReply, commit, fingerprint, validate, defaults, parseRecap } from './core.js';
-import { relationshipBatches, queue, prepare, injection, recent } from './context.js';
+import { relationshipBatches, cadence, prepare, injection, recent } from './context.js';
 import { fileKey, read, persist } from './storage.js';
 import { identify, request } from './service.js';
 import { panel } from './panel.js';
@@ -87,10 +87,20 @@ async function reconcile(s,opening=false) {
             changed=true;
         } else if(db.last>=chat.length) {db.last=chat.length-1;changed=true;}
         if(recap && !db.manualRecap && db.last<recap.at) {db.last=recap.at;changed=true;}
+        // Old installations may already have a backlog. Start a fresh interval
+        // without silently processing or dropping the outstanding turns.
+        if(!Number.isInteger(db.attemptThrough)){
+            const state=cadence(chat,db);
+            db.attemptThrough=opening && state.due ? state.tail : db.last;
+            changed=true;
+        } else if(db.attemptThrough>=chat.length){
+            db.attemptThrough=chat.length-1;
+            changed=true;
+        }
         return changed;
     });
     if(!valid(s)||s.error) return;
-    s.count=queue(chat,s.db.last).filter(r=>r.bot).length;
+    Object.assign(s,cadence(chat,s.db));
     show(s,status);
 }
 function schedule(automatic=false){
@@ -101,8 +111,7 @@ function schedule(automatic=false){
         try {
             await reconcile(s);
             if(!valid(s)) return;
-            const cfg=s.db.settings;
-            if(automatic && cfg.enabled && cfg.interval>0 && s.count>=cfg.interval && !active) await run(false,true);
+            if(automatic && s.due && !active) await run(false,true);
         } catch(e) {report(s,e);}
     },automatic?1400:350);
 }
@@ -157,24 +166,38 @@ async function run(importing=false,automatic=false) {
         if(!valid(s)||s.error||ctrl.signal.aborted) return;
         if(importing==='init') return await initialize(s,ctrl);
         const c=context(),db=s.db,cfg=db.settings;
-        if(automatic && (!cfg.enabled || cfg.interval<1 || s.count<cfg.interval)) return;
+        if(automatic && !s.due) return;
         const build=input=>prepare(c.chat,{...db,settings:{...cfg,input}},c.name1,importing,tracker(c));
         const batch=build(cfg.input);
         if(batch.refs.some(([i])=>i<0)) throw Error('Invalid message reference.');
         show(s,importing?'Reviewing a recap batch…':'Analyzing recent turns…');
+        let expectedRev=db.rev;
+        if(!importing){
+            const tail=s.tail;
+            // Reserve before billing, even if the request times out or returns invalid JSON.
+            const reserved=await change(s,next=>{
+                if(next.rev!==db.rev || ctrl.signal.aborted) return false;
+                next.attemptThrough=tail;
+            });
+            if(!reserved || !valid(s) || ctrl.signal.aborted) return;
+            expectedRev=db.rev+1;
+            Object.assign(s,cadence(context().chat,s.db));
+            if(batch.refs.some(([i,h])=>fingerprint(context().chat[i])!==h))
+                return show(s,'The chat changed during analysis. Result discarded.');
+        }
         const result=await request(c,cfg,batch,ctrl.signal,build);
         if(!valid(s)||ctrl.signal.aborted) return;
         const ops=tracker(context()).filter(parseReply(result.content,batch.allowed),db.records);
         let count=0;
         const applied=await change(s,next=>{
-            if(ctrl.signal.aborted || next.rev!==db.rev || batch.refs.some(([i,h])=>fingerprint(context().chat[i])!==h)) return false;
+            if(ctrl.signal.aborted || next.rev!==expectedRev || batch.refs.some(([i,h])=>fingerprint(context().chat[i])!==h)) return false;
             count=commit(next,batch,ops);
             next.stats.calls++;
             next.stats.input+=result.input;
             next.stats.output+=result.output;
         });
         if(valid(s)) {
-            s.count=queue(context().chat,s.db.last).filter(r=>r.bot).length;
+            Object.assign(s,cadence(context().chat,s.db));
             s.msg=applied?'Changes: '+count+' · input '+result.input+' / output '+result.output:'The chat changed during analysis. Result discarded.';
         }
     } catch(e) {
@@ -212,7 +235,7 @@ async function action(kind,value) {
                 db.settings=cfg;
             } else if(kind==='import'){
                 const copy=validate(JSON.parse(value));
-                Object.assign(db,{initializedEntries:[]},copy,{rev:db.rev,settings:{...db.settings,enabled:false},log:[],last:context().chat.length-1});
+                Object.assign(db,{initializedEntries:[]},copy,{rev:db.rev,settings:{...db.settings,enabled:false},log:[],attemptThrough:context().chat.length-1,last:context().chat.length-1});
                 if(db.recap) {db.recap.at=-1;db.manualRecap=true;}
             } else if(kind==='recap') {
                 const recap=parseRecap(value);
@@ -236,6 +259,7 @@ async function action(kind,value) {
         });
         if(!saved || !valid(s)) return;
         if(kind==='settings') rememberSettings(context(),s.db.settings);
+        Object.assign(s,cadence(context().chat,s.db));
         show(s,'Saved to disk');
     }catch(e){report(s,e);}
 }
