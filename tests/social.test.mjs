@@ -479,3 +479,30 @@ test('Other modes and recap imports cannot access or add Director proposals and 
         assert.equal(commit(d,b,ops.map(op=>({...op,text:'Another idea'}))),0);
     }
 });
+
+test('Director alone prioritizes existing ties and requires a specific reason for a candidate',()=>{
+    for(const mode of ['director','simulator','observer']){
+        const d=setup();
+        d.settings.mode=mode;
+        d.settings.input=2000;
+        const system=prepare(chat,d,'Player').messages[0].content;
+        if(mode!=='director'){
+            assert.doesNotMatch(system,/original recurring character|new candidate/);
+            continue;
+        }
+        for(const rule of ['Prioritize existing relationships','even on consecutive turns','original NPCs equally','brief personal history','specific event','up to 400 characters']){
+            assert.ok(system.includes(rule),rule);
+        }
+    }
+});
+test('A 400-character Russian candidate fits the default injection budget alone',()=>{
+    const d=setup();
+    d.settings.mode='director';
+    const b=prepare(chat,d,'Player');
+    const text='я'.repeat(396)+'тест';
+    const idea={...addition,kind:'candidate',people:'Путешественница',text};
+    commit(d,b,parseReply(JSON.stringify({changes:[idea]}),b.allowed));
+    const result=injection(d,'');
+    assert.ok(result.includes(text));
+    assert.ok(estimate(result)<=450);
+});

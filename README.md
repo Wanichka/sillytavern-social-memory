@@ -14,7 +14,7 @@ For Russian memory, use **Recap → Match names** to preview local spelling matc
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.14** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.15** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -62,6 +62,8 @@ Direct player relationships are excluded from new records and model context. Exi
 | Director | NPCs may develop independent, one-sided or mixed feelings and pursue their own goals, including offscreen. Conflict is optional. |
 
 Director can save a **Private motive** for an NPC, including a subjective reaction to the player. Tracker data stays read-only. A **Potential NPC** is an optional introduction, including canon characters adapted to the current AU or original characters. The main model can ignore it or introduce the character when appropriate. The next Director analysis can update the proposal to a character once the story confirms their appearance. Both new record types stay out of other modes and recap analysis. Review or archive unused ideas in the panel.
+
+Director prioritizes ongoing relationships and plans. Canon and original candidates have equal standing. Original recurring proposals need a short backstory, a goal and a plausible connection. Incidental roles need a concrete event with consequences. Proposals may use up to 400 characters. Routine interactions can yield no changes for many turns.
 
 **Intensity** controls how proactive Simulator and Director can be. Higher intensity does not require more conflict. The model may return no changes. It can propose up to three changes per request.
 
