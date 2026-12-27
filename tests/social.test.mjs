@@ -506,3 +506,18 @@ test('A 400-character Russian candidate fits the default injection budget alone'
     assert.ok(result.includes(text));
     assert.ok(estimate(result)<=450);
 });
+
+test('regular maintenance allows five operations, excludes locked rows and stays out of recap imports',()=>{
+    const d=setup();
+    d.records=Array.from({length:6},(_,i)=>makeRow({...addition,kind:'intention',text:'Plan '+i},String(i),''));
+    d.records[4].pinned=true;
+    const batch=prepare(chat,d,'Player');
+    assert.match(batch.messages[0].content,/Archive fulfilled/);
+    assert.match(batch.messages[0].content,/Maximum 5 operations/);
+    assert.doesNotMatch(prepare(chat,d,'Player',true).messages[0].content,/Archive fulfilled/);
+    const ops=d.records.map(r=>({op:'archive',id:r.id}));
+    const parse=n=>parseReply(JSON.stringify({changes:ops.slice(0,n)}),batch.allowed);
+    assert.throws(()=>parse(6),/5 operations/);
+    assert.equal(commit(d,batch,parse(5)),4);
+    assert.equal(d.records[4].archived,false);
+});

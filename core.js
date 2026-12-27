@@ -124,7 +124,7 @@ export function makeRow(item,id,date,origin='manual') {
 export function parseReply(raw, allowed, initializing=false) {
     const src=String(raw).trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'');
     const data=JSON.parse(src);
-    if (!Array.isArray(data?.changes) || data.changes.length>(initializing?16:3)) throw Error('Expected JSON with a changes array of up to 3 operations.');
+    if (!Array.isArray(data?.changes) || data.changes.length>(initializing?16:5)) throw Error('Expected JSON with a changes array of up to 5 operations.');
     const seen=new Set();
     for(const op of data.changes) {
         if(initializing && (op?.op!=='add'||op.kind!=='relationship')) throw Error('Unknown operation.');

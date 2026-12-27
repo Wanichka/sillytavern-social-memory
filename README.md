@@ -14,7 +14,7 @@ For Russian memory, use **Recap → Match names** to preview local spelling matc
 
 Social Memory keeps track of relationships, intentions, secrets and events between characters, including NPCs who are currently offscreen. Each chat has its own file. A separate Chat Completion request can update that file without changing your main model, preset, messages or infoblock format.
 
-**Experimental release 0.1.15** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
+**Experimental release 0.1.16** · Designed for SillyTavern 1.19.1. Works on its own or as a panel in [Roleplay Tools](https://github.com/Wanichka/sillytavern-roleplay-tools) (API v1).
 
 ## Install
 
@@ -65,7 +65,7 @@ Director can save a **Private motive** for an NPC, including a subjective reacti
 
 Director prioritizes ongoing relationships and plans. Canon and original candidates have equal standing. Original recurring proposals need a short backstory, a goal and a plausible connection. Incidental roles need a concrete event with consequences. Proposals may use up to 400 characters. Routine interactions can yield no changes for many turns.
 
-**Intensity** controls how proactive Simulator and Director can be. Higher intensity does not require more conflict. The model may return no changes. It can propose up to three changes per request.
+**Intensity** controls how proactive Simulator and Director can be. Higher intensity does not require more conflict. The model may return no changes. It can propose up to five changes per request. During regular updates it reviews visible unlocked records for completed or obsolete plans, archives resolved entries and updates lasting facts. Elapsed time alone is insufficient. Archived entries can be restored.
 
 Use **+ Add entry** to record a fact yourself. For one-sided feelings, use the **Participants** field to show direction, for example `A → B`. **Known by** lists who has that information. Pin an entry to prioritize it and protect it from model edits. Archive an entry to exclude it from future prompts. Hiding spoilers only affects the display.
 

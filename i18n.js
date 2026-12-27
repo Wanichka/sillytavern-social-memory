@@ -71,7 +71,7 @@ const ru={
     'No new recap entries.':'В пересказе нет новых записей.', 'The input limit is too low.':'Слишком маленький лимит входа.',
     'Invalid Social Memory file.':'Некорректный файл Social Memory.',
     'Check the entry type, participants and description.':'Проверь тип записи, участников и описание.',
-    'Expected JSON with a changes array of up to 3 operations.':'Ожидался JSON с массивом changes до трёх операций.',
+    'Expected JSON with a changes array of up to 5 operations.':'Ожидался JSON с массивом changes до пяти операций.',
     'Unknown operation.':'Неизвестная операция.', 'Unknown or duplicate ID.':'Неизвестный или повторный ID.',
     'Saving settings…':'Сохраняю настройки…',
     'Preparing initialization…':'Подготовка к инициализации…',
